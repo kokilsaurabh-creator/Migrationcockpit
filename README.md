@@ -7,9 +7,10 @@ field mapping per SAP view, fixed rules, validation and data sanity checks, SAP 
 
 | Path | What it is |
 |---|---|
-| `frontend/` | React 19 + Vite + Tailwind 4 app. The XML engine (`src/services/xmlGeneratorService.ts`, `dataSanityService.ts`, `src/utils`, `src/data`, `public/templates`) runs in the browser. |
-| `server/` | FastAPI API. Every database read and write goes through it; it checks the session, project access and admin locks. |
-| `api/index.py` | Vercel entry point for the API (`/api/*`). |
+| `frontend/` | The Vercel project folder (the project's Root Directory). |
+| `frontend/src/` | React 19 + Vite + Tailwind 4 app. The XML engine (`services/xmlGeneratorService.ts`, `dataSanityService.ts`, `utils/`, `data/`, `public/templates`) runs in the browser. |
+| `frontend/server/` | FastAPI API. Every database read and write goes through it; it checks the session, project access and admin locks. |
+| `frontend/api/index.py` | Vercel entry point for the API (`/api/*`). |
 | `db/migrations/` | SQL to run in Supabase, with rollback scripts. |
 | `docs/DECISIONS.md` | What changed in the 2026 revamp and why. |
 
@@ -28,9 +29,10 @@ field mapping per SAP view, fixed rules, validation and data sanity checks, SAP 
 ## Local development
 
 ```bash
+cd frontend
 python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt uvicorn pytest
 MDH_DEMO=1 uvicorn server.main:app --port 8000      # in-memory demo data, no database needed
-cd frontend && npm ci && npm run dev                 # http://localhost:5173 (proxies /api to :8000)
+npm ci && npm run dev                                # http://localhost:5173 (proxies /api to :8000)
 ```
 
 Demo sign-in: `admin` / `Admin1234` or `analyst` / `Analyst123` (demo mode only).
@@ -38,8 +40,9 @@ Demo sign-in: `admin` / `Admin1234` or `analyst` / `Analyst123` (demo mode only)
 ## Tests
 
 ```bash
+cd frontend
 python -m pytest server/tests          # API tests + parity tests against the original TypeScript
-cd frontend && npm run build           # type check and production build
+npm run build                          # type check and production build
 ```
 
 The parity tests run the original TypeScript (`schemaLoader.ts`, `mappingService.ts`) under Node and check that the

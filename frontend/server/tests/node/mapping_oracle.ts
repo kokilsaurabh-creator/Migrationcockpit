@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const src = resolve(process.cwd(), 'src');
-const here = resolve(process.cwd(), '..', 'server', 'tests', 'node');
+const here = resolve(process.cwd(), 'server', 'tests', 'node');
 const dir = mkdtempSync(join(tmpdir(), 'mapping-oracle-'));
 mkdirSync(join(dir, 'services'));
 for (const d of ['utils', 'types', 'data']) symlinkSync(join(src, d), join(dir, d));

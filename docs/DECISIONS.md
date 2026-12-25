@@ -22,7 +22,7 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
 
 | Before | After |
 |---|---|
-| The browser talked to the database directly with a public key that was committed to this public repository. Five of six tables had no access rules, so anyone with the key could read or change everything, including password hashes. | The browser talks only to the new API (`server/`). The API uses a server-only key. After cutover, `002_lockdown.sql` closes all tables to the public key. |
+| The browser talked to the database directly with a public key that was committed to this public repository. Five of six tables had no access rules, so anyone with the key could read or change everything, including password hashes. | The browser talks only to the new API (`frontend/server/`). The API uses a server-only key. After cutover, `002_lockdown.sql` closes all tables to the public key. |
 | Passwords were compared in the browser. | Sign-in runs on the server and returns a signed, expiring session. |
 | Role and project choice were read from browser storage, so a user could make themselves admin or open any project. | Role, project access and locks are checked by the server on every request. |
 | Unsalted SHA-256 password hashes. | bcrypt after cutover (`LEGACY_COMPAT=0`), upgraded silently at each user's next sign-in. SHA-256 stays during the preview so both apps accept the same passwords. |
@@ -94,13 +94,13 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
 
 - The direct database client and the committed `frontend/.env` with the public key.
 - The old Streamlit app (`app.py`, `ui/`, `core/`, `configs/`, `templates/`, `tests/`) and the local-only `backend/`,
-  whose features (SAP OData, duplicate check, credential encryption) were ported to `server/`. All of it is still on the
+  whose features (SAP OData, duplicate check, credential encryption) were ported to `frontend/server/`. All of it is still on the
   backup branch.
 
 ## 8. Cutover steps (after the preview is approved)
 
-1. Point the production Vercel project at this branch's code (root directory `.`) with the environment variables from the
-   README, `LEGACY_COMPAT=1`.
+1. Add the environment variables from the README to the production Vercel project (`LEGACY_COMPAT=1`) and merge this
+   branch into `main`. The project's Root Directory (`frontend`) stays as it is.
 2. Check sign-in and an XML generation on the live URL.
 3. Run `002_lockdown.sql` in Supabase.
 4. Set `LEGACY_COMPAT=0` and redeploy.

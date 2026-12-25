@@ -11,7 +11,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "frontend" / "src" / "data"
+DATA_DIR = Path(__file__).resolve().parent.parent / "src" / "data"
 
 MASTERS = ("Material Master", "Vendor Master", "Customer Master")
 _FILES = {"Material Master": "material_fields.json", "Vendor Master": "vendor_fields.json",
