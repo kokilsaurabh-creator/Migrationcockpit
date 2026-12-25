@@ -4,4 +4,10 @@ venv/
 __pycache__/
 .streamlit/
 *.log
-frontend/scratch_*.mjs
+frontend/scratch_*.mjs.venv/
+.pytest_cache/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.vercel

@@ -1,6 +1,9 @@
-streamlit
-pandas
-supabase
-xlsxwriter
-openpyxl
-streamlit-option-menu
+# API (Vercel Python function). Pinned for reproducible deployments.
+fastapi==0.128.0
+starlette==0.50.0
+pydantic==2.14.4
+bcrypt==5.1.0
+PyJWT==2.15.1
+httpx==0.28.1
+cryptography==51.0.1
+supabase==2.34.3
