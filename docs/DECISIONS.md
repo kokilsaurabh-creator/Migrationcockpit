@@ -1,0 +1,108 @@
+# Revamp decisions (December 2026)
+
+The live app at the time of the revamp is preserved on branch `backup/pre-revamp-2026-12-25`.
+The database was copied to schema `backup_pre_revamp` in Supabase before any change.
+
+## 1. What did not change
+
+- **XML output.** The engine files are byte-for-byte the same as before: `xmlGeneratorService.ts`, `dataSanityService.ts`,
+  `utils/*`, `types/index.ts`, `data/*.json`, `public/templates/*`. They still run in the browser and are called in the same
+  order with the same inputs.
+- **Data the engine reads.** Mappings are read with the same query as before (so rows arrive in the same order) and filtered
+  and normalized by the same code. Rules keep their stored order (see 3.2). Storage locations use the same sort.
+- **Features.** Every screen and action of the old app is still there: sign-in, project launcher, create project, field
+  mapping (views, search, mandatory filter, saved-mappings drawer), fixed rules (grid editing, filters, Excel template,
+  import and export, save, delete all), XML generation (template, upload, duplicate check, exception and sanity review
+  with edit, delete and allow, generate, download), and the admin areas (user accounts, create user, access, projects and
+  locks, project delete, storage locations, SAP tenants).
+- **Database tables.** No existing table or column was renamed or removed, so the old app keeps working against the same
+  data until the switch.
+
+## 2. Security (the main reason for the server)
+
+| Before | After |
+|---|---|
+| The browser talked to the database directly with a public key that was committed to this public repository. Five of six tables had no access rules, so anyone with the key could read or change everything, including password hashes. | The browser talks only to the new API (`server/`). The API uses a server-only key. After cutover, `002_lockdown.sql` closes all tables to the public key. |
+| Passwords were compared in the browser. | Sign-in runs on the server and returns a signed, expiring session. |
+| Role and project choice were read from browser storage, so a user could make themselves admin or open any project. | Role, project access and locks are checked by the server on every request. |
+| Unsalted SHA-256 password hashes. | bcrypt after cutover (`LEGACY_COMPAT=0`), upgraded silently at each user's next sign-in. SHA-256 stays during the preview so both apps accept the same passwords. |
+| No limit on password guesses. | The account locks after 5 wrong passwords (an admin can unlock it). |
+| Changing a password left old sessions working. | Changing or resetting a password signs out other sessions. |
+| Admin locks were also cached in browser storage, and saves checked the lock only in the browser. | Locks are enforced by the server (HTTP 423). They are stored in the same `__LOCK__` row format, so the old app sees the same locks. |
+| SAP passwords were kept in browser storage (and a dev backend had passwords and an encryption key written in its source). | SAP tenant settings are stored server-side; passwords are encrypted with `SAP_SECRET_KEY` and are never sent back to the browser. |
+| SAP calls switched off TLS certificate checks. | Certificates are verified. Only `https://` tenant addresses are accepted. |
+| A quote in a name or description broke the SAP OData filter (and could change the query). | Values are escaped. |
+
+## 3. Bugs fixed
+
+1. **Fake duplicate results.** The duplicate check called `localhost:8000`, which doesn't exist in production, so it
+   always fell back to invented results: every material was reported as a HARD duplicate of itself, and BP checks showed a
+   made-up "Acme" partner. Now the check queries the project's SAP tenant through the server, in batches with a progress
+   count, or says plainly that no SAP tenant is configured. No mock results anywhere.
+2. **Rule order.** Rules were read without an order, so the order depended on how the database stored them. A `seq` column
+   now records the existing order (checked on a full copy: all 14,220 rows kept their position), and new uploads keep the
+   order of the file.
+3. **Rule saves could lose data.** Saving deleted all rules first, then inserted in batches of 100, and ignored insert
+   errors. A failure part-way left rules missing. Saves now run in one transaction, and the previous set is kept in History.
+4. **Every rules save error said "project is locked".** It now shows the real reason (too large, network, locked).
+5. **Mapping saves were not atomic.** One request per field plus separate deletes, so a failure could leave a half-saved
+   view. The server now plans the same changes (a Python port checked against the original TypeScript on 10,000+ cases,
+   including all real rows) and applies them in one transaction.
+6. **Project delete was not atomic** (five separate deletes). It is now one transaction that also removes the new history,
+   SAP settings and runs.
+7. **Silent row limits.** Mappings stopped at 10,000 rows, rules at 20,000 and storage locations at 1,000, without warning.
+   The limits are gone.
+8. **Leading zeros dropped from codes.** Excel number cells shown as `0001` (zero-padded format) were uploaded as `1`. The
+   upload now keeps the text Excel shows for those cells only; other cells are read exactly as before. The upload message
+   says how many cells were kept.
+9. **Sanity "allow" choices could move to the wrong record.** Allowed issues were keyed by row number; deleting a row in the
+   review shifted later rows, so an allowance could attach to a different record. Row numbers are now renumbered after
+   deletes.
+10. **Load errors looked like empty data.** If mappings or rules failed to load, the screens showed nothing (or spun
+    forever), which could lead someone to re-enter or overwrite rules. They now show an error.
+11. **Uploading the same file twice did nothing** (the file picker kept the old value). Fixed.
+12. **Storage location export** didn't escape quotes in CSV. Fixed.
+
+## 4. New features
+
+- **History tab** in each workspace: the last 20 generated XML files can be downloaded again, and the last 10 versions of
+  fixed rules can be restored (a restore is itself undoable).
+- **Activity log** for admins: sign-ins, lockouts, saves, uploads, restores, locks, access changes, deletes.
+- **Change password** from the account menu.
+- **Clear SAP tenant status** in XML generation, and a progress count during duplicate checks.
+
+## 5. Interface
+
+- New app layout: a sidebar for projects, workspace sections, master data areas and the admin console, and a top bar with
+  the current location and an account menu.
+- New sign-in page, project cards (with lock badges and one-click open per master data area), a stepped XML generation
+  screen, and an admin console with a section menu.
+- Notifications float in the corner and close by themselves (errors stay until dismissed).
+- Keyboard and screen reader support for dialogs, tabs and menus (Escape closes dialogs, labelled inputs).
+- The detailed mapping, rules, exception and admin screens keep their existing layouts and behaviour inside the new frame.
+
+## 6. Database changes
+
+- `db/migrations/001_api.sql` (applied): additive only. Adds `app_users.failed_attempts`, `project_fixed_rules.seq` and an
+  index, the tables `rule_snapshots`, `generation_runs`, `sap_tenant_configs` and `audit_log`, and transactional functions
+  for rule replacement, mapping saves, locks, project delete and generation history. New objects are closed to the public
+  key. Undo: `001_api_rollback.sql`.
+- `db/migrations/002_lockdown.sql` (run at cutover, not before): closes all tables to the public key. This stops the old app.
+  Undo: `002_lockdown_rollback.sql`.
+
+## 7. Removed
+
+- The direct database client and the committed `frontend/.env` with the public key.
+- The old Streamlit app (`app.py`, `ui/`, `core/`, `configs/`, `templates/`, `tests/`) and the local-only `backend/`,
+  whose features (SAP OData, duplicate check, credential encryption) were ported to `server/`. All of it is still on the
+  backup branch.
+
+## 8. Cutover steps (after the preview is approved)
+
+1. Point the production Vercel project at this branch's code (root directory `.`) with the environment variables from the
+   README, `LEGACY_COMPAT=1`.
+2. Check sign-in and an XML generation on the live URL.
+3. Run `002_lockdown.sql` in Supabase.
+4. Set `LEGACY_COMPAT=0` and redeploy.
+5. Admins re-enter SAP tenant settings (they were only in each browser before, so there was nothing on a server to move).
+6. Rotate the Supabase anon key in Supabase (it was public in the old code).

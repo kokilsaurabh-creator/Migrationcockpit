@@ -1,58 +1,24 @@
 // frontend/src/services/rulesService.ts
-import { supabase } from './supabaseClient';
 import { FixedRuleRecord, MasterType } from '../types';
 import { isKeyInMaster } from '../utils/schemaLoader';
-import { isProjectMasterLocked, isProjectMasterLockedAsync } from './projectService';
+import { api, ws } from '../lib/api';
 
 export async function fetchProjectRules(projectName: string, masterType: MasterType): Promise<FixedRuleRecord[]> {
-  try {
-    let allData: any[] = [];
-    let page = 0;
-    const pageSize = 1000;
-
-    while (true) {
-      const { data, error } = await supabase
-        .from('project_fixed_rules')
-        .select('*')
-        .eq('project_name', projectName)
-        .eq('master_type', masterType)
-        .range(page * pageSize, (page + 1) * pageSize - 1);
-
-      if (error || !data) break;
-      
-      allData = allData.concat(data);
-      
-      if (data.length < pageSize) break;
-      
-      page++;
-      
-      // Safety limit to prevent infinite loops (max 20k records = 20 pages)
-      if (page >= 20) break;
+  // Same filtering as before; rows come back in their stored order, without the old 20,000-row cap.
+  const rows = await api<{ id: string; rule_data: Record<string, any> }[]>(`${ws(projectName, masterType)}/rules`);
+  return rows.map((r) => {
+    const ruleObj = r.rule_data || {};
+    const cleanRuleObj: Record<string, any> = {};
+    for (const k of Object.keys(ruleObj)) {
+      if (isKeyInMaster(k, masterType)) cleanRuleObj[k] = ruleObj[k];
     }
+    return { id: r.id, project_name: projectName, master_type: masterType, ...cleanRuleObj };
+  });
+}
 
-    return allData
-      .filter((r: any) => r.master_type !== '__LOCK__')
-      .map((r: any) => {
-        const ruleObj = r.rule_data || {};
-        const cleanRuleObj: Record<string, any> = {};
-
-        for (const k of Object.keys(ruleObj)) {
-          if (isKeyInMaster(k, masterType)) {
-            cleanRuleObj[k] = ruleObj[k];
-          }
-        }
-
-        return {
-          id: r.id,
-          project_name: r.project_name,
-          master_type: r.master_type,
-          ...cleanRuleObj
-        };
-      });
-  } catch (err) {
-    console.error('Error fetching rules:', err);
-    return [];
-  }
+let lastSaveError = '';
+export function getLastRulesSaveError(): string {
+  return lastSaveError;
 }
 
 export async function saveProjectRules(
@@ -61,49 +27,40 @@ export async function saveProjectRules(
   records: FixedRuleRecord[],
   onProgress?: (ratio: number) => void
 ): Promise<boolean> {
-  const isLocked = await isProjectMasterLockedAsync(projectName, masterType);
-  if (isLocked) {
-    console.warn(`Project '${projectName}' is locked by Admin for '${masterType}'. Rule changes cannot be saved.`);
-    return false;
-  }
-
-  try {
-    // Delete existing rules for this project & master type to replace with new set
-    await supabase
-      .from('project_fixed_rules')
-      .delete()
-      .eq('project_name', projectName)
-      .eq('master_type', masterType);
-
-    const payload = records.map((r) => {
-      const { id, project_name, master_type, ...ruleData } = r;
-      const cleanRuleData: Record<string, any> = {};
-
-      for (const k of Object.keys(ruleData)) {
-        if (isKeyInMaster(k, masterType)) {
-          cleanRuleData[k] = ruleData[k];
-        }
-      }
-
-      return {
-        project_name: projectName,
-        master_type: masterType,
-        rule_data: cleanRuleData
-      };
-    });
-
-    const batchSize = 100;
-    for (let i = 0; i < payload.length; i += batchSize) {
-      const chunk = payload.slice(i, i + batchSize);
-      await supabase.from('project_fixed_rules').insert(chunk);
-      if (onProgress) {
-        onProgress(Math.min((i + batchSize) / payload.length, 1.0));
-      }
+  lastSaveError = '';
+  const rules = records.map((r) => {
+    const { id, project_name, master_type, ...ruleData } = r;
+    const clean: Record<string, any> = {};
+    for (const k of Object.keys(ruleData)) {
+      if (isKeyInMaster(k, masterType)) clean[k] = ruleData[k];
     }
+    return clean;
+  });
+  try {
+    onProgress?.(0.1);
+    // Replaced in one transaction: the previous set goes to history, and nothing is lost if the save fails.
+    await api(`${ws(projectName, masterType)}/rules`, { method: 'PUT', body: { rules }, compress: true });
+    onProgress?.(1);
     return true;
   } catch (err) {
+    lastSaveError = err instanceof Error ? err.message : String(err);
     console.error('Error saving project rules:', err);
     return false;
   }
 }
 
+export interface RuleSnapshot {
+  id: number;
+  at: string;
+  username: string | null;
+  row_count: number;
+}
+
+export async function fetchRuleHistory(projectName: string, masterType: MasterType): Promise<RuleSnapshot[]> {
+  return api(`${ws(projectName, masterType)}/rules/history`);
+}
+
+export async function restoreRuleSnapshot(projectName: string, masterType: MasterType, id: number): Promise<number> {
+  const res = await api<{ restored: number }>(`${ws(projectName, masterType)}/rules/history/${id}/restore`, { method: 'POST' });
+  return res.restored;
+}

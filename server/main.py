@@ -589,6 +589,7 @@ def admin_sap_list(a: Admin, repo: Repo):
 
 class SapConfigIn(BaseModel):
     project_name: str
+    project_id: str | None = None
     base_url: str = Field(max_length=300)
     bp_comm_user: str = ""
     bp_password: str | None = None        # empty/None keeps the stored password
@@ -612,7 +613,7 @@ def admin_sap_save(body: SapConfigIn, a: Admin, repo: Repo, sap_secret: Annotate
     try:
         def enc(new, key):
             return sap.encrypt(new, sap_secret) if new else current.get(key, "")
-        row = {"project_name": body.project_name, "project_id": body.project_name,
+        row = {"project_name": body.project_name, "project_id": body.project_id or body.project_name,
                "base_url": body.base_url.strip().rstrip("/"),
                "bp_comm_user": body.bp_comm_user.strip(), "bp_password_enc": enc(body.bp_password, "bp_password_enc"),
                "material_comm_user": body.material_comm_user.strip(),
@@ -637,6 +638,7 @@ def admin_sap_delete(project: str, a: Admin, repo: Repo):
 
 class TestConnIn(BaseModel):
     project_name: str | None = None
+    project_id: str | None = None
     service_type: Literal["BP", "MATERIAL", "PAN"]
     base_url: str | None = None
     comm_user: str | None = None
@@ -649,6 +651,9 @@ def admin_sap_test(body: TestConnIn, a: Admin, repo: Repo, sap_secret: Annotated
     _check_url(body.base_url, "Tenant Base URL")
     _check_url(body.custom_pan_endpoint, "PAN endpoint")
     stored = repo.get_sap_config(body.project_name) if body.project_name else None
+    if stored is None and body.project_id:
+        stored = next((c for c in repo.list_sap_configs()
+                       if (c.get("project_id") or "").lower() == body.project_id.lower()), None)
     key = {"BP": "bp", "MATERIAL": "material", "PAN": "pan"}[body.service_type]
     password = body.password or (sap.decrypt(stored.get(f"{key}_password_enc") or "", sap_secret) if stored else "")
     base = body.base_url or (stored or {}).get("base_url") or ""

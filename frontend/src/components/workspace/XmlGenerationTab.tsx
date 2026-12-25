@@ -1,12 +1,18 @@
 // frontend/src/components/workspace/XmlGenerationTab.tsx
+// The transformation itself (expandRawRecords, validateXmlPayload, validateDataSanity, generateXmlPayload)
+// is the unchanged engine and still runs in the browser, called in the same order with the same inputs.
 import React, { useEffect, useState } from 'react';
+import * as XLSX from 'xlsx';
+import {
+  Download, Upload, Play, CheckCircle2, Loader2, FileSpreadsheet, Sparkles, ShieldAlert, ShieldCheck, AlertTriangle, Info, X
+} from 'lucide-react';
 import { useProject } from '../../context/ProjectContext';
 import { loadMasterSchema, getFieldDescription } from '../../utils/schemaLoader';
 import { fetchMappingsForProject } from '../../services/mappingService';
 import { fetchProjectRules } from '../../services/rulesService';
 import { fetchPlantSLocMappings } from '../../services/plantStorageLocationService';
 import { generateXmlPayload, expandRawRecords, validateXmlPayload } from '../../services/xmlGeneratorService';
-import { checkMasterDataDuplicates } from '../../services/duplicateCheckService';
+import { checkDuplicatesBatch } from '../../services/duplicateCheckService';
 import { validateDataSanity } from '../../services/dataSanityService';
 import { MASTER_CONFIGS } from '../../utils/constants';
 import { FieldMapping, FixedRuleRecord, DuplicateCheckResult, GenerationException, DataSanityException } from '../../types';
@@ -14,8 +20,74 @@ import { DataGrid } from '../common/DataGrid';
 import { Toast } from '../common/Toast';
 import { DuplicateWarningModal } from './DuplicateWarningModal';
 import { ExceptionAlertModal } from './ExceptionAlertModal';
-import * as XLSX from 'xlsx';
-import { FileCode, Download, Upload, Play, CheckCircle2, Loader2, FileSpreadsheet, Sparkles, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { api, ApiError, errorMessage, ws } from '../../lib/api';
+
+const MAX_HISTORY_BYTES = 4 * 1024 * 1024; // what fits in one request to the server
+
+/**
+ * Excel shows codes like 0001 when a number cell has a zero-padded format, but the stored value is 1,
+ * so the old upload silently dropped the zeros. Keep the text the user sees for those cells only.
+ */
+export function keepLeadingZeros(ws: XLSX.WorkSheet): number {
+  let fixed = 0;
+  for (const addr of Object.keys(ws)) {
+    if (addr[0] === '!') continue;
+    const c = ws[addr] as XLSX.CellObject;
+    if (c && c.t === 'n' && typeof c.w === 'string') {
+      const text = c.w.trim();
+      if (/^0\d+$/.test(text) && Number(text) === c.v) {
+        c.t = 's';
+        c.v = text;
+        fixed++;
+      }
+    }
+  }
+  return fixed;
+}
+
+/** Sanity ids look like "pan_<row>_<field>". After rows are deleted, move the ids to the new row numbers. */
+function remapSanityIds(ids: Set<string>, deleted: Set<number>): Set<string> {
+  const out = new Set<string>();
+  const removed = [...deleted].sort((a, b) => a - b);
+  ids.forEach((id) => {
+    const m = id.match(/^(pan|pin|gst_fmt|gst_match|mobile|email)_(\d+)_(.*)$/);
+    if (!m) return out.add(id);
+    const row = parseInt(m[2], 10);
+    if (deleted.has(row)) return;
+    const shift = removed.filter((d) => d < row).length;
+    out.add(`${m[1]}_${row - shift}_${m[3]}`);
+  });
+  return out;
+}
+
+async function gzipBase64(text: string): Promise<string | null> {
+  if (typeof CompressionStream === 'undefined') return null;
+  const buf = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+const Step: React.FC<{ n: number; title: string; desc: React.ReactNode; done?: boolean; children?: React.ReactNode; actions?: React.ReactNode }> = ({
+  n, title, desc, done, children, actions
+}) => (
+  <section className="card">
+    <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex items-start gap-3.5">
+        <span className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-50 text-brand-700'}`}>
+          {done ? <CheckCircle2 className="w-4 h-4" /> : n}
+        </span>
+        <div>
+          <h2 className="text-sm font-bold text-slate-900">{title}</h2>
+          <p className="text-xs text-slate-500 mt-0.5">{desc}</p>
+        </div>
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 md:justify-end">{actions}</div>}
+    </div>
+    {children && <div className="px-5 pb-5">{children}</div>}
+  </section>
+);
 
 export const XmlGenerationTab: React.FC = () => {
   const { currentProject, selectedMaster } = useProject();
@@ -24,20 +96,23 @@ export const XmlGenerationTab: React.FC = () => {
 
   const [allMappings, setAllMappings] = useState<FieldMapping[]>([]);
   const [savedRules, setSavedRules] = useState<FixedRuleRecord[]>([]);
-
   const [templateColumns, setTemplateColumns] = useState<string[]>(config.baseColumns);
   const [uploadedRecords, setUploadedRecords] = useState<Record<string, any>[]>([]);
+  const [fileName, setFileName] = useState<string>('');
   const [expandedCount, setExpandedCount] = useState<number>(0);
   const [generatedXml, setGeneratedXml] = useState<string | null>(null);
+  const [historyNote, setHistoryNote] = useState<string | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [executing, setExecuting] = useState<boolean>(false);
   const [duplicateChecking, setDuplicateChecking] = useState<boolean>(false);
+  const [dupProgress, setDupProgress] = useState<{ done: number; total: number } | null>(null);
   const [duplicateResult, setDuplicateResult] = useState<DuplicateCheckResult | null>(null);
   const [showDuplicateModal, setShowDuplicateModal] = useState<boolean>(false);
+  const [sapNotice, setSapNotice] = useState<string | null>(null);
 
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
-
+  const [toast, setToast] = useState<{ type: 'success' | 'error' | 'info'; msg: string } | null>(null);
   const [exceptions, setExceptions] = useState<GenerationException[]>([]);
   const [sanityExceptions, setSanityExceptions] = useState<DataSanityException[]>([]);
   const [showExceptionModal, setShowExceptionModal] = useState<boolean>(false);
@@ -45,165 +120,130 @@ export const XmlGenerationTab: React.FC = () => {
   useEffect(() => {
     if (!currentProject) return;
     setLoading(true);
+    setLoadError(null);
+    Promise.all([fetchMappingsForProject(currentProject, selectedMaster), fetchProjectRules(currentProject, selectedMaster)])
+      .then(([mappings, rules]) => {
+        setAllMappings(mappings);
+        setSavedRules(rules);
 
-    Promise.all([
-      fetchMappingsForProject(currentProject, selectedMaster),
-      fetchProjectRules(currentProject, selectedMaster)
-    ]).then(([mappings, rules]) => {
-      setAllMappings(mappings);
-      setSavedRules(rules);
-
-      const validMasterFields = new Set<string>();
-      Object.keys(schema).forEach((viewName) => {
-        const fields = schema[viewName] || [];
-        fields.forEach((f) => {
-          if (f.field_name) validMasterFields.add(f.field_name);
-          if (f.description) validMasterFields.add(f.description);
+        const validMasterFields = new Set<string>();
+        Object.keys(schema).forEach((viewName) => {
+          (schema[viewName] || []).forEach((f) => {
+            if (f.field_name) validMasterFields.add(f.field_name);
+            if (f.description) validMasterFields.add(f.description);
+          });
         });
-      });
 
-      const userMappedFields: string[] = [];
-      mappings.forEach((m) => {
-        if (
-          m.mapping_type === 'Based on User Input' &&
-          validMasterFields.has(m.field_name)
-        ) {
-          const desc = getFieldDescription(m.field_name, selectedMaster);
-          if (!config.baseColumns.includes(desc) && !userMappedFields.includes(desc)) {
-            userMappedFields.push(desc);
+        const userMappedFields: string[] = [];
+        mappings.forEach((m) => {
+          if (m.mapping_type === 'Based on User Input' && validMasterFields.has(m.field_name)) {
+            const desc = getFieldDescription(m.field_name, selectedMaster);
+            if (!config.baseColumns.includes(desc) && !userMappedFields.includes(desc)) userMappedFields.push(desc);
           }
-        }
-      });
-
-      setTemplateColumns([...config.baseColumns, ...userMappedFields]);
-      setLoading(false);
-    });
+        });
+        setTemplateColumns([...config.baseColumns, ...userMappedFields]);
+      })
+      .catch((err) => setLoadError(`Could not load mappings and rules: ${errorMessage(err)}`))
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentProject, selectedMaster]);
 
-  // Download Upload Template Excel
   const handleDownloadTemplate = () => {
     const emptyRow: Record<string, string> = {};
     templateColumns.forEach((col) => (emptyRow[col] = ''));
     const worksheet = XLSX.utils.json_to_sheet([emptyRow]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'User Data');
-    XLSX.writeFile(
-      workbook,
-      `${currentProject}_${selectedMaster.replace(/\s+/g, '_')}_Upload_Template.xlsx`
-    );
+    XLSX.writeFile(workbook, `${currentProject}_${selectedMaster.replace(/\s+/g, '_')}_Upload_Template.xlsx`);
   };
 
-  // Handle Excel Upload
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // allow re-selecting the same file after editing it
     if (!file) return;
-
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
-        const bstr = evt.target?.result;
-        const workbook = XLSX.read(bstr, { type: 'binary' });
-        const wsname = workbook.SheetNames[0];
-        const ws = workbook.Sheets[wsname];
-        const data = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: '' });
+        const workbook = XLSX.read(evt.target?.result, { type: 'binary' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const zeros = keepLeadingZeros(sheet);
+        const data = XLSX.utils.sheet_to_json<Record<string, any>>(sheet, { defval: '' });
 
         setUploadedRecords(data);
+        setFileName(file.name);
         const expanded = expandRawRecords(selectedMaster, savedRules, data, allMappings);
         setExpandedCount(expanded.length);
         setGeneratedXml(null);
         setDuplicateResult(null);
+        setSapNotice(null);
         setToast({
-          type: 'success',
-          msg: `Loaded ${data.length} raw records (${expanded.length} total expanded combinations via * wildcard logic)!`
+          type: data.length ? 'success' : 'info',
+          msg: data.length
+            ? `Loaded ${data.length} records (${expanded.length} after * expansion).${zeros ? ` Kept leading zeros in ${zeros} cell(s).` : ''}`
+            : 'The first sheet of this file has no data rows.'
         });
-      } catch (err: any) {
-        setToast({ type: 'error', msg: `Failed to parse Excel file: ${err.message}` });
+      } catch (err) {
+        setToast({ type: 'error', msg: `Failed to read the Excel file: ${errorMessage(err)}` });
       }
     };
     reader.readAsBinaryString(file);
   };
 
-  // Duplicate Check Handler
   const handleCheckDuplicates = async () => {
-    if (uploadedRecords.length === 0) {
-      setToast({ type: 'error', msg: 'Please upload raw data Excel file first.' });
-      return;
-    }
-
+    if (uploadedRecords.length === 0) return;
     setDuplicateChecking(true);
-    setToast(null);
-
+    setSapNotice(null);
+    setDupProgress({ done: 0, total: uploadedRecords.length });
     try {
-      const allMatches: any[] = [];
-      let highestRiskTier: 'NONE' | 'SOFT' | 'HARD' = 'NONE';
-
-      for (const rec of uploadedRecords) {
-        const result = await checkMasterDataDuplicates(
-          currentProject || 'LANDMARK_QA',
-          selectedMaster,
-          rec
-        );
-
-        if (result.has_duplicates && result.matches.length > 0) {
-          allMatches.push(...result.matches);
-          if (result.highest_risk_tier === 'HARD') highestRiskTier = 'HARD';
-          else if (result.highest_risk_tier === 'SOFT' && highestRiskTier !== 'HARD') highestRiskTier = 'SOFT';
-        }
-      }
-
-      const aggregatedResult: DuplicateCheckResult = {
-        has_duplicates: allMatches.length > 0,
-        highest_risk_tier: highestRiskTier,
-        summary: allMatches.length > 0
-          ? `Found ${allMatches.length} duplicate match(es) in SAP S/4HANA across ${uploadedRecords.length} record(s).`
-          : '✅ SAP Duplicate Check Passed: No duplicates found in SAP S/4HANA!',
-        matches: allMatches
-      };
-
-      setDuplicateResult(aggregatedResult);
+      const result = await checkDuplicatesBatch(currentProject!, selectedMaster, uploadedRecords, (done, total) => setDupProgress({ done, total }));
+      setDuplicateResult(result);
+      if (result.has_duplicates) setShowDuplicateModal(true);
+      else setToast({ type: 'success', msg: result.summary });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) setSapNotice(err.message);
+      else setToast({ type: 'error', msg: `Duplicate check failed: ${errorMessage(err)}` });
+    } finally {
       setDuplicateChecking(false);
-
-      if (aggregatedResult.has_duplicates) {
-        setShowDuplicateModal(true);
-      } else {
-        setToast({
-          type: 'success',
-          msg: '✅ SAP Duplicate Check Passed: No duplicates found in SAP S/4HANA!'
-        });
-      }
-    } catch (err: any) {
-      setDuplicateChecking(false);
-      setToast({ type: 'error', msg: `Duplicate Check Error: ${err.message}` });
+      setDupProgress(null);
     }
   };
 
-  // Execute Transformation & XML Payload Generation
+  const saveToHistory = async (xml: string, records: number, expanded: number, filename: string) => {
+    try {
+      const gz = await gzipBase64(xml);
+      if (!gz) return setHistoryNote('This browser cannot compress the file, so it was not added to History.');
+      if (gz.length > MAX_HISTORY_BYTES) return setHistoryNote('This file is too large to keep in History. Download it now.');
+      await api(`${ws(currentProject!, selectedMaster)}/runs`, {
+        body: { filename, source_records: records, expanded_records: expanded, xml_gz: gz }
+      });
+      setHistoryNote('Saved to History, where it can be downloaded again.');
+    } catch (err) {
+      setHistoryNote(`Not saved to History (${errorMessage(err)}). Download it now.`);
+    }
+  };
+
+  const outputName = () => `${currentProject}_${selectedMaster.replace(/\s+/g, '_')}_Payload.xml`;
+
   const handleExecuteMigration = async (recordsToUse?: Record<string, any>[], overrideAllowedSanityIds?: Set<string>) => {
     const records = recordsToUse || uploadedRecords;
     if (records.length === 0) {
-      setToast({ type: 'error', msg: 'Please upload raw data Excel file first.' });
+      setToast({ type: 'error', msg: 'Upload the source data Excel file first.' });
       return;
     }
-
     setExecuting(true);
-    setToast(null);
-
+    setHistoryNote(null);
     try {
-      // 1. Rule & Mandatory Field Exceptions
+      // 1. Rule & mandatory field exceptions
       const validationExceptions = validateXmlPayload(selectedMaster, schema, allMappings, savedRules, records);
-
-      // 2. Data Sanity Checks (PAN format, Country PIN code, GST-PAN embedding match)
+      // 2. Data sanity checks (PAN format, PIN code by country, GST-PAN match, mobile, email)
       const dataSanityResult = validateDataSanity(selectedMaster, records, schema, allMappings);
-
-      // Apply any user-approved 'Allowed' overrides
       const updatedSanityResult = dataSanityResult.map((item) => ({
         ...item,
         allowed: overrideAllowedSanityIds?.has(item.id) || item.allowed
       }));
+      const unallowed = updatedSanityResult.filter((s) => !s.allowed);
 
-      const unallowedSanityExceptions = updatedSanityResult.filter((s) => !s.allowed);
-
-      if (validationExceptions.length > 0 || unallowedSanityExceptions.length > 0) {
+      if (validationExceptions.length > 0 || unallowed.length > 0) {
         setExceptions(validationExceptions);
         setSanityExceptions(updatedSanityResult);
         setShowExceptionModal(true);
@@ -212,79 +252,59 @@ export const XmlGenerationTab: React.FC = () => {
       }
 
       const plantSLocMappings = await fetchPlantSLocMappings(currentProject || '');
-      const xmlResult = await generateXmlPayload(
-        selectedMaster,
-        schema,
-        allMappings,
-        savedRules,
-        records,
-        plantSLocMappings
-      );
-
+      const xmlResult = await generateXmlPayload(selectedMaster, schema, allMappings, savedRules, records, plantSLocMappings);
       const expanded = expandRawRecords(selectedMaster, savedRules, records, allMappings);
       setExpandedCount(expanded.length);
       setGeneratedXml(xmlResult);
+      setToast({ type: 'success', msg: `XML generated for ${expanded.length} record combinations (${records.length} source records).` });
+      saveToHistory(xmlResult, records.length, expanded.length, outputName());
+    } catch (err) {
+      setToast({ type: 'error', msg: `XML generation failed: ${errorMessage(err)}` });
+    } finally {
       setExecuting(false);
-      setToast({
-        type: 'success',
-        msg: `Payload generated successfully for ${expanded.length} record combinations (${records.length} raw records)!`
-      });
-    } catch (err: any) {
-      setExecuting(false);
-      setToast({ type: 'error', msg: `XML Payload Generation error: ${err.message}` });
     }
   };
 
   const handleApplyCorrections = (corrections: Record<number, Record<string, string>>, deletedIndices: Set<number>, allowedSanityIds: Set<string>) => {
     setShowExceptionModal(false);
-    
-    // Apply edits
     const updatedRecords = [...uploadedRecords];
     Object.keys(corrections).forEach((rowIndexStr) => {
       const rowIndex = parseInt(rowIndexStr, 10);
-      const rowCorrections = corrections[rowIndex];
-      if (updatedRecords[rowIndex]) {
-        updatedRecords[rowIndex] = {
-          ...updatedRecords[rowIndex],
-          ...rowCorrections
-        };
-      }
+      if (updatedRecords[rowIndex]) updatedRecords[rowIndex] = { ...updatedRecords[rowIndex], ...corrections[rowIndex] };
     });
-
-    // Remove deleted rows
     const filteredRecords = updatedRecords.filter((_, idx) => !deletedIndices.has(idx));
-    
     setUploadedRecords(filteredRecords);
-    handleExecuteMigration(filteredRecords, allowedSanityIds);
+    handleExecuteMigration(filteredRecords, remapSanityIds(allowedSanityIds, deletedIndices));
   };
 
-  // Download XML file
   const handleDownloadXml = () => {
     if (!generatedXml) return;
     const blob = new Blob([generatedXml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `${currentProject}_${selectedMaster.replace(/\s+/g, '_')}_Payload.xml`);
+    link.setAttribute('download', outputName());
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
-  const gridColumns = templateColumns.map((col) => ({
-    key: col,
-    header: col
-  }));
-
+  const gridColumns = templateColumns.map((col) => ({ key: col, header: col }));
   const wildcardInfo =
-    selectedMaster === 'Material Master'
-      ? 'Plant & Distribution Channel'
-      : selectedMaster === 'Customer Master'
-      ? 'Distribution Channel & Division'
+    selectedMaster === 'Material Master' ? 'Plant & Distribution Channel'
+      : selectedMaster === 'Customer Master' ? 'Distribution Channel & Division'
       : 'Purchasing Organization & Company Code';
 
+  if (loading) {
+    return <div className="py-20 flex justify-center"><Loader2 className="w-7 h-7 animate-spin text-brand-600" /></div>;
+  }
+  if (loadError) {
+    return <div className="card p-5 text-sm text-rose-700 flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> {loadError}</div>;
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {toast && <Toast type={toast.type} message={toast.msg} onClose={() => setToast(null)} />}
 
       <ExceptionAlertModal
@@ -297,7 +317,6 @@ export const XmlGenerationTab: React.FC = () => {
         onSaveAndRetry={handleApplyCorrections}
       />
 
-      {/* Duplicate Warning Modal */}
       {showDuplicateModal && duplicateResult && (
         <DuplicateWarningModal
           result={duplicateResult}
@@ -306,189 +325,105 @@ export const XmlGenerationTab: React.FC = () => {
           onProceed={(allowedSapIds: string[]) => {
             setShowDuplicateModal(false);
             const allowedSet = new Set(allowedSapIds.map((id) => id.trim().toUpperCase()));
-
             const filtered = uploadedRecords.filter((rec) => {
               const recId = String(
-                rec.Product ||
-                rec.MATNR ||
-                rec['Product Number'] ||
-                rec.Product_Number ||
-                rec.Material_Code ||
-                rec['Material Code'] ||
-                rec.Material ||
-                rec.GSTIN ||
-                rec.STCD3 ||
-                rec.Name1 ||
-                ''
+                rec.Product || rec.MATNR || rec['Product Number'] || rec.Product_Number || rec.Material_Code ||
+                rec['Material Code'] || rec.Material || rec.GSTIN || rec.STCD3 || rec.Name1 || ''
               ).trim().toUpperCase();
-
-              const wasMatched = duplicateResult.matches.some(
-                (m) => m.sap_id.trim().toUpperCase() === recId
-              );
-
-              if (wasMatched) {
-                return allowedSet.has(recId);
-              }
-              return true;
+              const wasMatched = duplicateResult.matches.some((m) => m.sap_id.trim().toUpperCase() === recId);
+              return wasMatched ? allowedSet.has(recId) : true;
             });
-
             setUploadedRecords(filtered);
             setToast({
               type: 'success',
-              msg: `Proceeding with ${filtered.length} allowed records (${uploadedRecords.length - filtered.length} disallowed entries omitted).`
+              msg: `Continuing with ${filtered.length} records (${uploadedRecords.length - filtered.length} disallowed records left out).`
             });
-
             handleExecuteMigration(filtered);
           }}
         />
       )}
 
-      {/* Step 1: Upload Template Download Card */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-extrabold text-slate-800 flex items-center">
-            <FileSpreadsheet className="w-5 h-5 mr-2 text-blue-600" />
-            1. Source Data Template
-          </h2>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Download standard Excel template with base and user-mapped fields for{' '}
-            <span className="font-bold text-slate-700">{selectedMaster}</span>.
-          </p>
-        </div>
+      <Step n={1} title="Download the source data template"
+        desc={<>Excel template with the base columns and the fields mapped as <b>Based on User Input</b> for {selectedMaster} ({templateColumns.length} columns).</>}
+        actions={<button onClick={handleDownloadTemplate} className="btn-secondary"><FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Download template</button>}
+      />
 
-        <button
-          onClick={handleDownloadTemplate}
-          className="inline-flex items-center px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl transition-colors shrink-0"
-        >
-          <Download className="w-4 h-4 mr-1.5 text-blue-600" />
-          Download Upload Template
-        </button>
-      </div>
-
-      {/* Step 2: Upload Raw Data & Execute Transformation */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-          <div>
-            <h2 className="text-lg font-extrabold text-slate-800 flex items-center">
-              <Upload className="w-5 h-5 mr-2 text-blue-600" />
-              2. Upload Raw Data & Execute Pipeline
-            </h2>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Upload populated Excel file. Auto-expands <span className="font-bold text-blue-600">*</span> wildcards for{' '}
-              <span className="font-bold text-slate-700">{wildcardInfo}</span>.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl cursor-pointer transition-colors">
-              <Upload className="w-4 h-4 mr-1.5 text-blue-600" />
-              <span>Select Raw Excel File</span>
-              <input type="file" accept=".xlsx, .xls" onChange={handleFileUpload} className="hidden" />
+      <Step n={2} title="Upload source data" done={uploadedRecords.length > 0}
+        desc={<>Fill in the template and upload it. <b>*</b> in {wildcardInfo} expands to every value defined in the fixed rules.</>}
+        actions={
+          <>
+            <label className="btn-secondary cursor-pointer">
+              <Upload className="w-4 h-4 text-brand-600" /> {uploadedRecords.length ? 'Replace file' : 'Select Excel file'}
+              <input type="file" accept=".xlsx, .xls" onChange={handleFileUpload} className="sr-only" aria-label="Select source data Excel file" />
             </label>
-
-            {/* Check Duplicates Button */}
-            <button
-              onClick={handleCheckDuplicates}
-              disabled={duplicateChecking || uploadedRecords.length === 0}
-              className="inline-flex items-center px-4 py-2 text-xs font-bold text-amber-900 bg-amber-100 hover:bg-amber-200 active:bg-amber-300 border border-amber-300 rounded-xl shadow-sm transition-all disabled:opacity-50"
-            >
-              {duplicateChecking ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
-                  Checking SAP...
-                </>
-              ) : (
-                <>
-                  <ShieldAlert className="w-4 h-4 mr-1.5 text-amber-600" />
-                  Check Duplicates
-                </>
-              )}
+            <button onClick={handleCheckDuplicates} disabled={duplicateChecking || uploadedRecords.length === 0} className="btn-secondary">
+              {duplicateChecking ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldAlert className="w-4 h-4 text-amber-600" />}
+              {duplicateChecking && dupProgress ? `Checking SAP ${dupProgress.done}/${dupProgress.total}` : 'Check SAP duplicates'}
             </button>
-
-            {/* Execute Migration Button */}
-            <button
-              onClick={() => handleExecuteMigration()}
-              disabled={executing || uploadedRecords.length === 0}
-              className="inline-flex items-center px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-xl shadow-md transition-all disabled:opacity-50"
-            >
-              {executing ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
-                  Executing Logic...
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4 mr-1.5 fill-current" />
-                  Generate XML
-                </>
-              )}
-            </button>
+          </>
+        }
+      >
+        {sapNotice && (
+          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-700">
+            <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+            <span className="flex-1">{sapNotice} You can still generate the XML without it.</span>
+            <button onClick={() => setSapNotice(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5 text-slate-400" /></button>
           </div>
-        </div>
-
-        {/* Uploaded Data Summary */}
-        {uploadedRecords.length > 0 && (
+        )}
+        {uploadedRecords.length > 0 ? (
           <div className="space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <div className="flex items-center space-x-2">
-                <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-                <span className="text-xs font-bold text-slate-700">
-                  Detected {uploadedRecords.length} Raw Records ({expandedCount} Total Expanded Combinations via * Logic)
-                </span>
-              </div>
-
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
+              <span className="flex items-center gap-2 text-xs text-slate-700">
+                <Sparkles className="w-4 h-4 text-amber-500" />
+                <b>{fileName}</b> · {uploadedRecords.length} source records · {expandedCount} after * expansion
+              </span>
               {duplicateResult && (
-                <div className="flex items-center space-x-2">
-                  <span
-                    className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                      duplicateResult.highest_risk_tier === 'HARD'
-                        ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                        : duplicateResult.highest_risk_tier === 'SOFT'
-                        ? 'bg-amber-100 text-amber-800 border border-amber-300'
-                        : 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                    }`}
-                  >
-                    {duplicateResult.highest_risk_tier === 'HARD' ? (
-                      <ShieldAlert className="w-3.5 h-3.5 mr-1 text-rose-600" />
-                    ) : duplicateResult.highest_risk_tier === 'SOFT' ? (
-                      <ShieldAlert className="w-3.5 h-3.5 mr-1 text-amber-600" />
-                    ) : (
-                      <ShieldCheck className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                    )}
-                    SAP Duplicate Status: {duplicateResult.highest_risk_tier} RISK
-                  </span>
-                </div>
+                <span className={`chip border ${
+                  duplicateResult.highest_risk_tier === 'HARD' ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : duplicateResult.highest_risk_tier === 'SOFT' ? 'bg-amber-50 text-amber-700 border-amber-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                  {duplicateResult.highest_risk_tier === 'NONE' ? <ShieldCheck className="w-3.5 h-3.5" /> : <ShieldAlert className="w-3.5 h-3.5" />}
+                  SAP duplicates: {duplicateResult.highest_risk_tier === 'NONE' ? 'none found' : `${duplicateResult.highest_risk_tier} risk`}
+                </span>
               )}
             </div>
             <DataGrid data={uploadedRecords} columns={gridColumns} pageSize={10} />
           </div>
+        ) : (
+          <label className="block border-2 border-dashed border-slate-200 rounded-2xl py-10 text-center cursor-pointer hover:border-brand-300 hover:bg-brand-50/30 transition">
+            <Upload className="w-6 h-6 mx-auto text-slate-400 mb-2" />
+            <span className="block text-xs font-semibold text-slate-700">Click to choose the filled-in template</span>
+            <span className="block text-[11px] text-slate-500 mt-0.5">.xlsx or .xls · first sheet is read</span>
+            <input type="file" accept=".xlsx, .xls" onChange={handleFileUpload} className="sr-only" />
+          </label>
         )}
-      </div>
+      </Step>
 
-      {/* Step 3: XML Payload Ready & Download */}
-      {generatedXml && (
-        <div className="bg-emerald-50/80 p-6 rounded-2xl border border-emerald-300 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in fade-in duration-300">
-          <div className="flex items-start space-x-3">
-            <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
-            <div>
-              <h3 className="text-sm font-bold text-emerald-900">
-                SAP Migration Cockpit Payload Ready!
-              </h3>
-              <p className="text-xs text-emerald-700 mt-0.5 font-medium">
-                XML migration payload generated for {expandedCount} expanded record combinations. Basic/General data deduplicated with valid ExpandedRowCount.
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={handleDownloadXml}
-            className="inline-flex items-center px-6 py-3 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 rounded-xl shadow-lg transition-all shrink-0"
-          >
-            <Download className="w-4 h-4 mr-2" />
-            Download SAP XML Payload
+      <Step n={3} title="Validate and generate XML" done={!!generatedXml}
+        desc="Checks fixed rules, mandatory fields and data sanity first. You can fix or allow each issue before the file is built."
+        actions={
+          <button onClick={() => handleExecuteMigration()} disabled={executing || uploadedRecords.length === 0} className="btn-primary px-5">
+            {executing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current" />}
+            {executing ? 'Generating…' : 'Generate XML'}
           </button>
-        </div>
-      )}
+        }
+      >
+        {generatedXml && (
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 animate-fade-in">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-bold text-emerald-900">XML file ready</p>
+                <p className="text-xs text-emerald-800/80 mt-0.5">{outputName()} · {expandedCount} record combinations.</p>
+                {historyNote && <p className="text-[11px] text-emerald-800/70 mt-1">{historyNote}</p>}
+              </div>
+            </div>
+            <button onClick={handleDownloadXml} className="btn bg-emerald-600 text-white hover:bg-emerald-700 px-5 py-2.5">
+              <Download className="w-4 h-4" /> Download XML
+            </button>
+          </div>
+        )}
+      </Step>
     </div>
   );
 };

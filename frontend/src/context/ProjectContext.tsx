@@ -1,61 +1,79 @@
 // frontend/src/context/ProjectContext.tsx
+// Which project/master is open and which section is showing. These are only UI preferences;
+// access is checked by the server on every request.
 import React, { createContext, useContext, useState } from 'react';
 import { MasterType } from '../types';
+
+export type WorkspaceTab = 'mapping' | 'rules' | 'xml' | 'history';
+export type AdminSection = 'accounts' | 'create' | 'permissions' | 'projects' | 'plant_sloc' | 'sap_tenants' | 'audit';
 
 interface ProjectContextType {
   currentProject: string | null;
   selectedMaster: MasterType;
+  allowedMasters: MasterType[];
+  workspaceTab: WorkspaceTab;
+  adminSection: AdminSection;
   setCurrentProject: (proj: string | null) => void;
   setSelectedMaster: (master: MasterType) => void;
-  setProjectAndMaster: (proj: string, master: MasterType) => void;
+  setProjectAndMaster: (proj: string, master: MasterType, allowed?: MasterType[]) => void;
+  setAllowedMasters: (m: MasterType[]) => void;
+  setWorkspaceTab: (t: WorkspaceTab) => void;
+  setAdminSection: (s: AdminSection) => void;
 }
 
 const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 
+function persist(key: string, value: string | null) {
+  if (value === null) localStorage.removeItem(key);
+  else localStorage.setItem(key, value);
+}
+
 export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentProject, setCurrentProjectState] = useState<string | null>(() => {
-    return localStorage.getItem('expound_project');
-  });
+  const [currentProject, setCurrentProjectState] = useState<string | null>(() => localStorage.getItem('expound_project'));
+  const [selectedMaster, setSelectedMasterState] = useState<MasterType>(
+    () => (localStorage.getItem('expound_master') as MasterType) || 'Material Master'
+  );
+  const [allowedMasters, setAllowedMasters] = useState<MasterType[]>([]);
+  const [workspaceTab, setWorkspaceTabState] = useState<WorkspaceTab>(
+    () => (localStorage.getItem('mc_tab') as WorkspaceTab) || 'mapping'
+  );
+  const [adminSection, setAdminSectionState] = useState<AdminSection>(
+    () => (localStorage.getItem('mc_admin') as AdminSection) || 'accounts'
+  );
 
-  const [selectedMaster, setSelectedMasterState] = useState<MasterType>(() => {
-    const saved = localStorage.getItem('expound_master');
-    return (saved as MasterType) || 'Material Master';
-  });
-
-  const setCurrentProject = (proj: string | null) => {
-    setCurrentProjectState(proj);
-    if (proj) {
-      localStorage.setItem('expound_project', proj);
-    } else {
-      localStorage.removeItem('expound_project');
+  const value: ProjectContextType = {
+    currentProject,
+    selectedMaster,
+    allowedMasters,
+    workspaceTab,
+    adminSection,
+    setCurrentProject: (p) => {
+      setCurrentProjectState(p);
+      persist('expound_project', p);
+    },
+    setSelectedMaster: (m) => {
+      setSelectedMasterState(m);
+      persist('expound_master', m);
+    },
+    setProjectAndMaster: (p, m, allowed) => {
+      setCurrentProjectState(p);
+      setSelectedMasterState(m);
+      if (allowed) setAllowedMasters(allowed);
+      persist('expound_project', p);
+      persist('expound_master', m);
+    },
+    setAllowedMasters,
+    setWorkspaceTab: (t) => {
+      setWorkspaceTabState(t);
+      persist('mc_tab', t);
+    },
+    setAdminSection: (s) => {
+      setAdminSectionState(s);
+      persist('mc_admin', s);
     }
   };
 
-  const setSelectedMaster = (master: MasterType) => {
-    setSelectedMasterState(master);
-    localStorage.setItem('expound_master', master);
-  };
-
-  const setProjectAndMaster = (proj: string, master: MasterType) => {
-    setCurrentProjectState(proj);
-    setSelectedMasterState(master);
-    localStorage.setItem('expound_project', proj);
-    localStorage.setItem('expound_master', master);
-  };
-
-  return (
-    <ProjectContext.Provider
-      value={{
-        currentProject,
-        selectedMaster,
-        setCurrentProject,
-        setSelectedMaster,
-        setProjectAndMaster
-      }}
-    >
-      {children}
-    </ProjectContext.Provider>
-  );
+  return <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>;
 };
 
 export const useProject = () => {

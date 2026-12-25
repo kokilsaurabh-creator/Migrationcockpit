@@ -1,7 +1,7 @@
 // frontend/src/components/admin/PlantStorageLocationAdmin.tsx
 import React, { useEffect, useState, useRef } from 'react';
 import {
-  fetchPlantSLocMappings,
+  fetchPlantSLocMappingsAdmin as fetchPlantSLocMappings,
   uploadPlantSLocMappingsBatch,
   deletePlantSLocMapping,
   clearProjectPlantSLocMappings,
@@ -44,7 +44,9 @@ export const PlantStorageLocationAdmin: React.FC = () => {
   const [fileName, setFileName] = useState<string>('');
 
   useEffect(() => {
-    fetchProjects().then((projs: MigrationProject[]) => {
+    fetchProjects().then((all: MigrationProject[]) => {
+      // one entry per project (the list has a row per master data area)
+      const projs = all.filter((p, i) => all.findIndex((q) => q.project_name === p.project_name) === i);
       setProjects(projs);
       if (projs.length > 0) {
         setSelectedProject(projs[0].project_name);

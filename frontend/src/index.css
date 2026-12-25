@@ -1,63 +1,55 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-50: #f4f6fb;
-  --color-brand-100: #e7ecf6;
-  --color-brand-200: #c9d7ea;
-  --color-brand-300: #9cb9d9;
-  --color-brand-400: #6896c3;
-  --color-brand-500: #4377a9;
-  --color-brand-600: #335d8a;
-  --color-brand-700: #294a6f;
-  --color-brand-800: #24405d;
-  --color-brand-900: #21364e;
-  --color-brand-950: #162436;
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe6fe;
+  --color-brand-200: #bfd3fe;
+  --color-brand-300: #93b4fd;
+  --color-brand-400: #608bfa;
+  --color-brand-500: #3b65f5;
+  --color-brand-600: #2547ea;
+  --color-brand-700: #1d36d7;
+  --color-brand-800: #1e2fae;
+  --color-brand-900: #1e2d89;
+  --color-brand-950: #171d53;
+  --color-ink-950: #0b1020;
+  --color-ink-900: #111830;
 
-  --font-sans: "Inter", "Outfit", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 @layer base {
-  :root {
-    --background: #f8fafc;
-    --foreground: #0f172a;
-    --card: #ffffff;
-    --card-foreground: #0f172a;
-    --border: #e2e8f0;
-    --ring: #3b82f6;
-    --radius: 0.75rem;
-  }
-
+  html, body, #root { height: 100%; }
   body {
-    @apply bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen font-sans;
-    background-image: radial-gradient(circle at top right, rgba(59, 130, 246, 0.05) 0%, transparent 40%),
-                      radial-gradient(circle at bottom left, rgba(59, 130, 246, 0.05) 0%, transparent 40%);
+    @apply bg-slate-100 text-slate-900 antialiased font-sans;
   }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
 }
 
-@layer components {
-  .pro-card {
-    @apply bg-white border border-[var(--border)] rounded-[var(--radius)] shadow-sm hover:shadow-md transition-shadow duration-300;
+@utility card { @apply bg-white border border-slate-200 rounded-2xl shadow-[0_1px_2px_rgba(15,23,42,0.04)]; }
+@utility btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors
+      disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
   }
+@utility btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700 shadow-sm; }
+@utility btn-secondary { @apply btn bg-white text-slate-700 border border-slate-300 hover:bg-slate-50; }
+@utility btn-ghost { @apply btn text-slate-600 hover:bg-slate-100; }
+@utility btn-danger { @apply btn bg-rose-600 text-white hover:bg-rose-700 shadow-sm; }
+@utility input {
+    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400
+      focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition;
+  }
+@utility label { @apply block text-xs font-semibold text-slate-700 mb-1.5; }
+@utility chip { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold; }
 
-  .pro-input {
-    @apply flex h-10 w-full rounded-md border border-[var(--border)] bg-transparent px-3 py-2 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-200;
-  }
-
-  .pro-button {
-    @apply inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-white transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-slate-900 text-white hover:bg-slate-900/90 h-10 px-4 py-2 active:scale-[0.98];
-  }
-  
-  .glass-panel {
-    @apply bg-white/70 backdrop-blur-md border border-white/20 shadow-xl rounded-2xl;
-  }
-}
-
-/* Micro-animations */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+.animate-fade-in { animation: fadeIn 0.25s ease-out both; }
 
-.animate-fade-in {
-  animation: fadeIn 0.4s ease-out forwards;
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
 }
+.animate-slide-in { animation: slideIn 0.2s ease-out both; }

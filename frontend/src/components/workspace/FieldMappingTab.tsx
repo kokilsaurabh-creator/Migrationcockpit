@@ -136,6 +136,9 @@ export const FieldMappingTab: React.FC = () => {
       setCurrentFormState(stateMap);
       setDirtyFields(new Set());
       setLoading(false);
+    }).catch((err) => {
+      setLoading(false);
+      setToast({ type: 'error', msg: `Could not load saved mappings: ${err?.message || err}` });
     });
   }, [currentProject, selectedMaster, selectedView]);
 
@@ -292,7 +295,7 @@ export const FieldMappingTab: React.FC = () => {
       });
       setDirtyFields(new Set());
       // Refresh saved mappings from DB
-      fetchMappingsForProject(currentProject, selectedMaster).then(setSavedMappings);
+      fetchMappingsForProject(currentProject, selectedMaster).then(setSavedMappings).catch(() => undefined);
     } else {
       if (result.error && result.error.includes('locked')) {
         setIsLocked(true);

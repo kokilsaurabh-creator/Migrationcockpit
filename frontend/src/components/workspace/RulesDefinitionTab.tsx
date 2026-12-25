@@ -1,7 +1,7 @@
 // frontend/src/components/workspace/RulesDefinitionTab.tsx
 import React, { useEffect, useState } from 'react';
 import { useProject } from '../../context/ProjectContext';
-import { fetchProjectRules, saveProjectRules } from '../../services/rulesService';
+import { fetchProjectRules, saveProjectRules, getLastRulesSaveError } from '../../services/rulesService';
 import { fetchMappingsForProject } from '../../services/mappingService';
 import { isProjectLocked, fetchProjectMasterLockStatuses } from '../../services/projectService';
 import { FixedRuleRecord } from '../../types';
@@ -205,13 +205,18 @@ export const RulesDefinitionTab: React.FC = () => {
 
       const uniqueFields = Array.from(new Set(targetFields));
       setRuleFields(uniqueFields);
-    });
+    }).catch(() => undefined);
 
     // Fetch saved rules from DB
-    fetchProjectRules(currentProject, selectedMaster).then((rules) => {
-      setRuleRecords(rules);
-      setLoading(false);
-    });
+    fetchProjectRules(currentProject, selectedMaster)
+      .then((rules) => {
+        setRuleRecords(rules);
+        setLoading(false);
+      })
+      .catch((err) => {
+        setLoading(false);
+        setToast({ type: 'error', msg: `Could not load the saved rules: ${err?.message || err}. Reload before saving.` });
+      });
   }, [currentProject, selectedMaster]);
 
   const allColumns = [...ruleKeys, ...ruleFields];
@@ -461,11 +466,9 @@ export const RulesDefinitionTab: React.FC = () => {
           msg: `Successfully deleted all rules for '${currentProject}' (${selectedMaster})!`
         });
       } else {
-        setIsLocked(true);
-        setToast({
-          type: 'error',
-          msg: `Project '${currentProject}' is locked by Admin for '${selectedMaster}'. Changes cannot be saved.`
-        });
+        const reason = getLastRulesSaveError();
+        if (/locked/i.test(reason)) setIsLocked(true);
+        setToast({ type: 'error', msg: reason || 'Rules could not be saved. Nothing was changed.' });
       }
     }
   };
@@ -487,11 +490,9 @@ export const RulesDefinitionTab: React.FC = () => {
     if (ok) {
       setToast({ type: 'success', msg: `Successfully saved ${ruleRecords.length.toLocaleString()} rule mappings to database!` });
     } else {
-      setIsLocked(true);
-      setToast({
-        type: 'error',
-        msg: `Project '${currentProject}' is locked by Admin for '${selectedMaster}'. Changes cannot be saved.`
-      });
+      const reason = getLastRulesSaveError();
+      if (/locked/i.test(reason)) setIsLocked(true);
+      setToast({ type: 'error', msg: reason || 'Rules could not be saved. Nothing was changed.' });
     }
   };
 

@@ -1,145 +1,97 @@
 // frontend/src/components/auth/LoginForm.tsx
 import React, { useState } from 'react';
+import { Database, Eye, EyeOff, Loader2, Lock, User, ShieldCheck, FileCode2, Layers } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { loginUser } from '../../services/authService';
-import { Toast } from '../common/Toast';
-import { Lock, User, ArrowRight, Loader2, Database, HelpCircle, Settings } from 'lucide-react';
 
 export const LoginForm: React.FC = () => {
-  const { setUser, setStep } = useAuth();
+  const { setUser, notice, clearNotice } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || !password.trim()) {
-      setErrorMsg('Please enter both username and password.');
+    setErrorMsg(null);
+    clearNotice();
+    if (!username.trim() || !password) {
+      setErrorMsg('Enter your username and password.');
       return;
     }
-
     setLoading(true);
-    setErrorMsg(null);
-
-    const { user, error } = await loginUser(username.trim(), password.trim());
+    const { user, error } = await loginUser(username.trim(), password);
     setLoading(false);
-
-    if (error || !user) {
-      setErrorMsg(error || 'Authentication failed.');
-    } else {
-      setUser(user);
-      setStep(1); // Proceed to Project Setup
-    }
+    if (user) setUser(user);
+    else setErrorMsg(error || 'Invalid username or password.');
   };
 
   return (
-    <div className="min-h-screen flex flex-col relative overflow-hidden bg-[#0f172a] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-900/40 via-[#0f172a] to-[#020617]">
-      {/* Top Navigation */}
-      <div className="absolute top-0 left-0 w-full p-6 flex justify-between items-center z-20">
-        <div className="text-slate-200 font-bold tracking-wide flex items-center space-x-2">
-          <span>SAP Migration Cockpit</span>
+    <div className="min-h-full grid lg:grid-cols-2 bg-white">
+      <div className="hidden lg:flex flex-col justify-between bg-ink-950 text-white p-12 relative overflow-hidden">
+        <div className="absolute -top-32 -right-32 w-[28rem] h-[28rem] rounded-full bg-brand-600/30 blur-3xl" />
+        <div className="absolute bottom-0 left-0 w-72 h-72 rounded-full bg-brand-900/40 blur-3xl" />
+        <div className="relative flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center">
+            <Database className="w-5 h-5" />
+          </div>
+          <span className="text-lg font-bold tracking-tight">Migration Cockpit</span>
         </div>
-        <div className="flex space-x-4 text-slate-400">
-          <button className="hover:text-slate-200 transition-colors"><HelpCircle className="w-5 h-5" /></button>
-          <button className="hover:text-slate-200 transition-colors"><Settings className="w-5 h-5" /></button>
+        <div className="relative max-w-md">
+          <h1 className="text-4xl font-bold leading-tight tracking-tight">Prepare SAP S/4HANA master data with confidence.</h1>
+          <p className="mt-4 text-slate-400 text-sm leading-relaxed">
+            Map fields, define fixed rules and generate Migration Cockpit XML files for Material, Vendor and Customer masters.
+          </p>
+          <ul className="mt-8 space-y-3 text-sm text-slate-300">
+            <li className="flex items-center gap-3"><Layers className="w-4 h-4 text-brand-300" /> Field mapping per SAP view</li>
+            <li className="flex items-center gap-3"><ShieldCheck className="w-4 h-4 text-brand-300" /> Validation, data sanity and SAP duplicate checks</li>
+            <li className="flex items-center gap-3"><FileCode2 className="w-4 h-4 text-brand-300" /> Ready-to-load XML payloads</li>
+          </ul>
         </div>
+        <p className="relative text-xs text-slate-500">Access is managed by your administrator.</p>
       </div>
 
-      <div className="flex-1 flex flex-col justify-center items-center py-12 sm:px-6 lg:px-8 z-10">
-        <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-blue-500 shadow-[0_0_40px_-10px_rgba(59,130,246,0.6)] text-white font-extrabold text-3xl mb-6 tracking-tight">
-            E
+      <div className="flex items-center justify-center p-6 sm:p-12">
+        <div className="w-full max-w-sm">
+          <div className="lg:hidden flex items-center gap-2.5 mb-10">
+            <div className="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center"><Database className="w-4 h-4" /></div>
+            <span className="font-bold">Migration Cockpit</span>
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight mb-2">Expound Master Data Hub</h1>
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-slate-400/80">
-            S/4HANA Migration Engine <span className="text-slate-600 mx-2">|</span> Enterprise Secure Login
-          </p>
-        </div>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">Sign in</h2>
+          <p className="text-sm text-slate-500 mt-1">Use the account your administrator created for you.</p>
 
-        <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 w-full">
-          <div className="bg-[#1e293b]/70 backdrop-blur-xl py-8 px-6 shadow-2xl rounded-2xl border border-slate-700/50 sm:px-10">
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {errorMsg && <Toast type="error" message={errorMsg} onClose={() => setErrorMsg(null)} />}
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                  Username
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
-                    <User className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Enter your username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-[#0f172a]/50 border border-slate-700/80 rounded-xl text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all font-medium placeholder:text-slate-500"
-                  />
-                </div>
+          <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
+            {(errorMsg || notice) && (
+              <div role="alert" className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${errorMsg ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+                {errorMsg || notice}
               </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                  Password
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
-                    <Lock className="h-4 w-4" />
-                  </div>
-                  <input
-                    type="password"
-                    required
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-[#0f172a]/50 border border-slate-700/80 rounded-xl text-sm text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition-all font-medium placeholder:text-slate-500"
-                  />
-                </div>
+            )}
+            <div>
+              <label htmlFor="username" className="label">Username</label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input id="username" className="input pl-10" autoComplete="username" autoFocus value={username}
+                  onChange={(e) => setUsername(e.target.value)} placeholder="Enter your username" />
               </div>
-
-              <div className="pt-3">
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full flex items-center justify-center py-3.5 px-4 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-500 active:bg-blue-700 shadow-[0_0_15px_-3px_rgba(59,130,246,0.4)] transition-all disabled:opacity-50 disabled:cursor-not-allowed group"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Authenticating...
-                    </>
-                  ) : (
-                    <>
-                      <span>Secure Login</span>
-                      <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                    </>
-                  )}
+            </div>
+            <div>
+              <label htmlFor="password" className="label">Password</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input id="password" type={show ? 'text' : 'password'} className="input pl-10 pr-10" autoComplete="current-password"
+                  value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" />
+                <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600"
+                  aria-label={show ? 'Hide password' : 'Show password'}>
+                  {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-            </form>
-
-            <div className="mt-8 pt-5 border-t border-slate-700/50 text-center">
-              <p className="text-[11px] text-slate-500 flex items-center justify-center space-x-1.5 font-medium">
-                <Database className="w-3.5 h-3.5 text-slate-600" />
-                <span>Multi-Master S/4HANA Cockpit (MM, P2P, SD)</span>
-              </p>
             </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Footer Elements */}
-      <div className="absolute bottom-0 left-0 w-full p-6 flex flex-col sm:flex-row justify-between items-center z-20 text-[10px] text-slate-500 font-medium">
-        <div>
-          v4.2.1-stable Build 2024.08
-        </div>
-        <div className="flex space-x-6 mt-4 sm:mt-0">
-          <a href="#" className="hover:text-slate-400 transition-colors">Terms of Service</a>
-          <a href="#" className="hover:text-slate-400 transition-colors">Privacy Policy</a>
-          <a href="#" className="hover:text-slate-400 transition-colors">System Status</a>
+            <button type="submit" disabled={loading} className="btn-primary w-full py-3 text-sm">
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />} {loading ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
+          <p className="mt-8 text-[11px] text-slate-400">After 5 wrong passwords the account locks; an administrator can unlock it.</p>
         </div>
       </div>
     </div>

@@ -1,0 +1,11 @@
+.venv
+**/node_modules
+**/__pycache__
+/server/tests
+/backend
+/ui
+/core
+/configs
+/templates
+/tests
+/app.py

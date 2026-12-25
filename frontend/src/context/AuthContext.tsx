@@ -1,61 +1,81 @@
 // frontend/src/context/AuthContext.tsx
-import React, { createContext, useContext, useState, useEffect } from 'react';
+// The signed session token is the only thing stored in the browser. The user and role always come
+// from the server, so they can't be changed by editing browser storage.
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { AppUser } from '../types';
+import { getToken, setToken, SESSION_EXPIRED_EVENT } from '../lib/api';
+import { fetchCurrentUser } from '../services/authService';
 
 interface AuthContextType {
   user: AppUser | null;
-  step: number; // 0 = Login, 1 = Project Setup, 2 = Workspace, 4 = Admin
+  ready: boolean;
+  step: number; // 0 = Login, 1 = Projects, 2 = Workspace, 4 = Admin
   setUser: (user: AppUser | null) => void;
   setStep: (step: number) => void;
-  logout: () => void;
+  logout: (reason?: string) => void;
+  notice: string | null;
+  clearNotice: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const STEP_KEY = 'expound_step';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUserState] = useState<AppUser | null>(() => {
-    const saved = localStorage.getItem('expound_user');
-    return saved ? JSON.parse(saved) : null;
-  });
-
+  const [user, setUserState] = useState<AppUser | null>(null);
+  const [ready, setReady] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [step, setStepState] = useState<number>(() => {
-    const savedStep = localStorage.getItem('expound_step');
-    if (savedStep) return parseInt(savedStep, 10);
-    const savedUser = localStorage.getItem('expound_user');
-    return savedUser ? 1 : 0;
+    const saved = parseInt(localStorage.getItem(STEP_KEY) || '1', 10);
+    return Number.isFinite(saved) && saved > 0 ? saved : 1;
   });
 
-  const setUser = (u: AppUser | null) => {
-    setUserState(u);
-    if (u) {
-      localStorage.setItem('expound_user', JSON.stringify(u));
-    } else {
-      localStorage.removeItem('expound_user');
-    }
-  };
-
-  const setStep = (s: number) => {
+  const setStep = useCallback((s: number) => {
     setStepState(s);
-    localStorage.setItem('expound_step', String(s));
-  };
+    localStorage.setItem(STEP_KEY, String(s));
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback((reason?: string) => {
+    setToken(null);
     setUserState(null);
-    setStepState(0);
-    localStorage.removeItem('expound_user');
-    localStorage.removeItem('expound_step');
-    localStorage.removeItem('expound_project');
-    localStorage.removeItem('expound_master');
-  };
+    setStepState(1);
+    ['expound_user', STEP_KEY, 'expound_project', 'expound_master', 'mc_tab', 'mc_admin'].forEach((k) => localStorage.removeItem(k));
+    if (reason) setNotice(reason);
+  }, []);
+
+  const setUser = useCallback(
+    (u: AppUser | null) => {
+      setUserState(u);
+      if (u) {
+        setNotice(null);
+        setStep(1);
+      }
+    },
+    [setStep]
+  );
+
+  // Restore the session on page load
+  useEffect(() => {
+    localStorage.removeItem('expound_user'); // old app stored the whole user here
+    if (!getToken()) {
+      setReady(true);
+      return;
+    }
+    fetchCurrentUser()
+      .then((u) => setUserState(u))
+      .catch(() => setToken(null))
+      .finally(() => setReady(true));
+  }, []);
 
   useEffect(() => {
-    if (!user && step !== 0) {
-      setStepState(0);
-    }
-  }, [user, step]);
+    const onExpired = () => logout('Your session has ended. Please sign in again.');
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, [logout]);
 
   return (
-    <AuthContext.Provider value={{ user, step, setUser, setStep, logout }}>
+    <AuthContext.Provider
+      value={{ user, ready, step: user ? step : 0, setUser, setStep, logout, notice, clearNotice: () => setNotice(null) }}
+    >
       {children}
     </AuthContext.Provider>
   );

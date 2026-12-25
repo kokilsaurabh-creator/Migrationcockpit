@@ -1,123 +1,57 @@
 // frontend/src/components/admin/AdminPanel.tsx
-import React, { useState } from 'react';
-import { Navbar } from '../common/Navbar';
-import { CreateUserForm } from './CreateUserForm';
+import React from 'react';
+import { Shield, Users, UserPlus, Key, FolderCog, Building2, Server, ScrollText } from 'lucide-react';
+import { AdminSection, useProject } from '../../context/ProjectContext';
+import { AppShell } from '../layout/AppShell';
+import { PageHeader } from '../common/Modal';
 import { UserAccountsTable } from './UserAccountsTable';
+import { CreateUserForm } from './CreateUserForm';
 import { PermissionManager } from './PermissionManager';
 import { SAPTenantAdmin } from './SAPTenantAdmin';
 import { ProjectManager } from './ProjectManager';
 import { PlantStorageLocationAdmin } from './PlantStorageLocationAdmin';
-import { Shield, UserPlus, Users, Key, Server, FolderCog, Building2 } from 'lucide-react';
+import { AuditLog } from './AuditLog';
+
+const SECTIONS: { id: AdminSection; label: string; icon: React.ReactNode; hint: string }[] = [
+  { id: 'accounts', label: 'User accounts', icon: <Users className="w-4 h-4" />, hint: 'Lock, unlock and reset passwords' },
+  { id: 'create', label: 'Create user', icon: <UserPlus className="w-4 h-4" />, hint: 'Add a consultant or admin' },
+  { id: 'permissions', label: 'Access', icon: <Key className="w-4 h-4" />, hint: 'Who can open which project' },
+  { id: 'projects', label: 'Projects & locks', icon: <FolderCog className="w-4 h-4" />, hint: 'Lock areas, delete projects' },
+  { id: 'plant_sloc', label: 'Storage locations', icon: <Building2 className="w-4 h-4" />, hint: 'Plant to storage location list' },
+  { id: 'sap_tenants', label: 'SAP tenants', icon: <Server className="w-4 h-4" />, hint: 'Connection for duplicate checks' },
+  { id: 'audit', label: 'Activity log', icon: <ScrollText className="w-4 h-4" />, hint: 'Who did what, and when' }
+];
 
 export const AdminPanel: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'accounts' | 'create' | 'permissions' | 'sap_tenants' | 'projects' | 'plant_sloc'>('accounts');
+  const { adminSection, setAdminSection } = useProject();
+  const active = SECTIONS.find((s) => s.id === adminSection) || SECTIONS[0];
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col font-sans">
-      <Navbar />
-
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        {/* Title Header */}
-        <div className="bg-slate-900 text-white p-6 rounded-2xl shadow-md flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="p-3 bg-blue-600/30 text-blue-400 rounded-xl border border-blue-500/30">
-              <Shield className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-xl font-extrabold tracking-tight">Admin Security & SAP Tenant Hub</h1>
-              <p className="text-xs text-slate-400 font-medium mt-0.5">
-                Manage accounts, project RBAC permissions, SAP S/4HANA multi-credential tenant connections, project governance, and Plant-Storage Location mappings.
-              </p>
-            </div>
-          </div>
+    <AppShell title={<span><span>Admin Console</span><span className="text-slate-300 mx-1.5">/</span><span className="font-semibold text-slate-800">{active.label}</span></span>}>
+      <PageHeader icon={<Shield className="w-5 h-5" />} title="Admin Console" subtitle="Users, access, projects and system settings." />
+      <div className="grid gap-6 lg:grid-cols-[15rem_1fr]">
+        <nav className="card p-2 h-max lg:sticky lg:top-0" aria-label="Admin sections">
+          {SECTIONS.map((s) => (
+            <button key={s.id} onClick={() => setAdminSection(s.id)} aria-current={s.id === active.id ? 'page' : undefined}
+              className={`w-full text-left flex items-start gap-2.5 px-3 py-2.5 rounded-xl transition ${s.id === active.id ? 'bg-brand-50 text-brand-800' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <span className={`mt-0.5 ${s.id === active.id ? 'text-brand-600' : 'text-slate-400'}`}>{s.icon}</span>
+              <span>
+                <span className="block text-xs font-semibold">{s.label}</span>
+                <span className="block text-[10px] text-slate-500">{s.hint}</span>
+              </span>
+            </button>
+          ))}
+        </nav>
+        <div className="card min-w-0 overflow-hidden animate-fade-in" key={active.id}>
+          {active.id === 'accounts' && <UserAccountsTable />}
+          {active.id === 'create' && <CreateUserForm onUserCreated={() => setAdminSection('accounts')} />}
+          {active.id === 'permissions' && <PermissionManager />}
+          {active.id === 'sap_tenants' && <SAPTenantAdmin />}
+          {active.id === 'projects' && <ProjectManager />}
+          {active.id === 'plant_sloc' && <PlantStorageLocationAdmin />}
+          {active.id === 'audit' && <AuditLog />}
         </div>
-
-        {/* Sub Tabs */}
-        <div className="bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center gap-2 max-w-fit">
-          <button
-            onClick={() => setActiveTab('accounts')}
-            className={`inline-flex items-center px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'accounts'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <Users className="w-4 h-4 mr-2" />
-            Manage Accounts
-          </button>
-
-          <button
-            onClick={() => setActiveTab('create')}
-            className={`inline-flex items-center px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'create'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <UserPlus className="w-4 h-4 mr-2" />
-            Create User
-          </button>
-
-          <button
-            onClick={() => setActiveTab('permissions')}
-            className={`inline-flex items-center px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'permissions'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <Key className="w-4 h-4 mr-2" />
-            Permission Mapping
-          </button>
-
-          <button
-            onClick={() => setActiveTab('sap_tenants')}
-            className={`inline-flex items-center px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'sap_tenants'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <Server className="w-4 h-4 mr-2 text-blue-400" />
-            SAP Tenant Connections
-          </button>
-
-          <button
-            onClick={() => setActiveTab('projects')}
-            className={`inline-flex items-center px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'projects'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <FolderCog className="w-4 h-4 mr-2 text-indigo-400" />
-            Project Governance
-          </button>
-
-          <button
-            onClick={() => setActiveTab('plant_sloc')}
-            className={`inline-flex items-center px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-              activeTab === 'plant_sloc'
-                ? 'bg-slate-900 text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <Building2 className="w-4 h-4 mr-2 text-emerald-400" />
-            Plant-SLoc Mapping
-          </button>
-        </div>
-
-        {/* Tab Content */}
-        <div>
-          {activeTab === 'accounts' && <UserAccountsTable />}
-          {activeTab === 'create' && <CreateUserForm onUserCreated={() => setActiveTab('accounts')} />}
-          {activeTab === 'permissions' && <PermissionManager />}
-          {activeTab === 'sap_tenants' && <SAPTenantAdmin />}
-          {activeTab === 'projects' && <ProjectManager />}
-          {activeTab === 'plant_sloc' && <PlantStorageLocationAdmin />}
-        </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 };
-
