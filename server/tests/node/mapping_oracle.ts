@@ -6,10 +6,11 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const src = resolve(process.cwd(), 'src');
+const here = resolve(process.cwd(), '..', 'server', 'tests', 'node');
 const dir = mkdtempSync(join(tmpdir(), 'mapping-oracle-'));
 mkdirSync(join(dir, 'services'));
 for (const d of ['utils', 'types', 'data']) symlinkSync(join(src, d), join(dir, d));
-copyFileSync(join(src, 'services', 'mappingService.ts'), join(dir, 'services', 'mappingService.ts'));
+copyFileSync(join(here, 'original', 'mappingService.ts'), join(dir, 'services', 'mappingService.ts'));
 writeFileSync(join(dir, 'services', 'projectService.ts'),
   'export const isProjectMasterLocked = () => false; export const isProjectMasterLockedAsync = async () => false;');
 writeFileSync(join(dir, 'services', 'supabaseClient.ts'), `
