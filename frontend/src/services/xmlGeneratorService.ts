@@ -153,13 +153,18 @@ export function expandRawRecords(
   });
 
   const expandedRecords: Record<string, any>[] = [];
+  // Each rule's values are read once, not once per record (same values, much faster on large files).
+  const ruleVals = new Map<FixedRuleRecord, string[]>();
+  savedRules.forEach((rule) => ruleVals.set(rule, expandableFields.map((field) => getRuleVal(rule, field, masterType))));
 
   uploadedRecords.forEach((record, idx) => {
+    const recVals = expandableFields.map((field) => getRecordVal(record, field, masterType, mappingLookup));
     // 1. Find compatible rules for this specific record
     const compatibleRules = savedRules.filter((rule) => {
-      return expandableFields.every((field) => {
-        const rVal = getRuleVal(rule, field, masterType);
-        const mVal = getRecordVal(record, field, masterType, mappingLookup);
+      const rv = ruleVals.get(rule)!;
+      return expandableFields.every((field, fi) => {
+        const rVal = rv[fi];
+        const mVal = recVals[fi];
         
         if (!rVal || rVal === '*') return true; // Rule allows anything
         if (!mVal || mVal === '*') return true; // Record allows anything
@@ -185,13 +190,14 @@ export function expandRawRecords(
 
     compatibleRules.forEach((rule) => {
       const combo: Record<string, string> = {};
-      expandableFields.forEach((field) => {
-        const mVal = getRecordVal(record, field, masterType, mappingLookup);
+      const rv = ruleVals.get(rule)!;
+      expandableFields.forEach((field, fi) => {
+        const mVal = recVals[fi];
         
         if (mVal && mVal !== '*' && !mVal.includes(',') && !mVal.includes(';') && !mVal.includes('/')) {
            combo[field] = mVal;
         } else {
-           combo[field] = getRuleVal(rule, field, masterType);
+           combo[field] = rv[fi];
         }
       });
       
@@ -313,14 +319,34 @@ export async function generateXmlPayload(
   });
 
 
+  // Per-mapping lookups that do not depend on the record, done once instead of once per record.
+  const preparedMappings = activeMappings.map((mapConfig) => {
+    const rawView = mapConfig.view_name;
+    const sheetName = rawView.includes('. ') ? rawView.split('. ')[1] : rawView;
+    const fieldName = mapConfig.field_name;
+    const sf = (schema[sheetName] || []).find((f) => f.field_name === fieldName || f.description === fieldName);
+    const isRule = mapConfig.mapping_type === 'Based on Fixed Rules';
+    return {
+      mapConfig, sheetName, sf, descName: sf?.description || fieldName,
+      techName: isRule ? getTechnicalFieldName(fieldName, masterType) : '',
+      descStr: isRule ? getFieldDescription(fieldName, masterType) : ''
+    };
+  });
+
+  // Each rule's key values are read once (lower-cased), not once per record.
+  const sortedRuleVals = sortedRules.map((rule) => ruleKeys.map((key) => getRuleVal(rule, key, masterType).toLowerCase()));
+
     expandedRecords.forEach((material, matIndex) => {
     // Find matching rule with wildcard '*' support (in both saved rules AND raw material input)
     let matchedRule: FixedRuleRecord = {};
-    for (const rule of sortedRules) {
+    const matVals = ruleKeys.map((key) => getRecordVal(material, key, masterType, mappingLookup).toLowerCase());
+    for (let ri = 0; ri < sortedRules.length; ri++) {
+      const rule = sortedRules[ri];
+      const rv = sortedRuleVals[ri];
       let isMatch = true;
-      for (const key of ruleKeys) {
-        const rVal = getRuleVal(rule, key, masterType);
-        const mVal = getRecordVal(material, key, masterType, mappingLookup);
+      for (let ki = 0; ki < ruleKeys.length; ki++) {
+        const rVal = rv[ki];
+        const mVal = matVals[ki];
         
         // '*' or empty value in rule (rVal) OR in input material (mVal) matches ANY value
         if (
@@ -328,7 +354,7 @@ export async function generateXmlPayload(
           rVal !== '*' &&
           mVal &&
           mVal !== '*' &&
-          rVal.toLowerCase() !== mVal.toLowerCase()
+          rVal !== mVal
         ) {
           isMatch = false;
           break;
@@ -354,19 +380,11 @@ export async function generateXmlPayload(
       normalizeVal(material['Vendor Code']);
 
     // Resolve mappings for each field across all sheets
-    activeMappings.forEach((mapConfig) => {
-      const rawView = mapConfig.view_name;
-      const sheetName = rawView.includes('. ') ? rawView.split('. ')[1] : rawView;
-
+    preparedMappings.forEach(({ mapConfig, sheetName, sf, descName, techName: preTech, descStr: preDesc }) => {
       if (!schema[sheetName]) return;
 
       const fieldName = mapConfig.field_name;
       const mappingType = mapConfig.mapping_type;
-      const viewSchemaFields = schema[sheetName] || [];
-      const sf = viewSchemaFields.find(
-        (f) => f.field_name === fieldName || f.description === fieldName
-      );
-      const descName = sf?.description || fieldName;
 
       if (!finalSapData[sheetName]) {
         finalSapData[sheetName] = [];
@@ -398,8 +416,8 @@ export async function generateXmlPayload(
       if (mappingType === 'Fixed Values') {
         resolvedValue = mapConfig.fixed_value || '';
       } else if (mappingType === 'Based on Fixed Rules') {
-        const techName = getTechnicalFieldName(fieldName, masterType);
-        const descStr = getFieldDescription(fieldName, masterType);
+        const techName = preTech;
+        const descStr = preDesc;
 
         let valFromRule =
           normalizeVal(matchedRule[fieldName]) ||
@@ -642,6 +660,7 @@ export async function generateXmlPayload(
 
     const schemaFields = schema[sheetName] || [];
     const exactColumnOrder = schemaFields.map((f) => f.description || f.field_name);
+    const columnFields = exactColumnOrder.map((field) => ({ field, sf: schemaFields.find((f) => (f.description || f.field_name) === field) }));
 
     // DEDUPLICATION LOGIC
     const dedupedRows: Record<string, string>[] = [];
@@ -677,9 +696,8 @@ export async function generateXmlPayload(
         seenKeys.add(pkVal);
       }
 
-      const rowTuple = exactColumnOrder
-        .map((field) => {
-          const sf = schemaFields.find((f) => (f.description || f.field_name) === field);
+      const rowTuple = columnFields
+        .map(({ field, sf }) => {
           const v =
             r[field] ||
             (sf && sf.field_name ? r[sf.field_name] : '') ||
@@ -701,8 +719,7 @@ export async function generateXmlPayload(
     let sheetXmlRows = '';
     for (const rowDict of dedupedRows) {
       sheetXmlRows += '    <Row>\n';
-      for (const field of exactColumnOrder) {
-        const sf = schemaFields.find((f) => (f.description || f.field_name) === field);
+      for (const { field, sf } of columnFields) {
         const val =
           rowDict[field] ||
           (sf && sf.field_name ? rowDict[sf.field_name] : '') ||
@@ -799,24 +816,29 @@ export function validateXmlPayload(
     return bScore - aScore;
   });
 
+  // Each rule's key values are read once (lower-cased), not once per record.
+  const sortedRuleVals = sortedRules.map((rule) => ruleKeys.map((key) => getRuleVal(rule, key, masterType).toLowerCase()));
+
   expandedRecords.forEach((record) => {
     const rowIndex = record._originalIndex ?? 0;
 
     // Find matching rule with wildcard '*' support for the key fields
     let matchedRule: FixedRuleRecord | null = null;
     if (sortedRules.length > 0) {
-      for (const rule of sortedRules) {
+      const recVals = ruleKeys.map((key) => getRecordVal(record, key, masterType, mappingLookup).toLowerCase());
+      for (let ri = 0; ri < sortedRules.length; ri++) {
+        const rule = sortedRules[ri];
         let isMatch = true;
-        for (const key of ruleKeys) {
-          const rVal = getRuleVal(rule, key, masterType);
-          const mVal = getRecordVal(record, key, masterType, mappingLookup);
+        for (let ki = 0; ki < ruleKeys.length; ki++) {
+          const rVal = sortedRuleVals[ri][ki];
+          const mVal = recVals[ki];
           
           if (
             rVal &&
             rVal !== '*' &&
             mVal &&
             mVal !== '*' &&
-            rVal.toLowerCase() !== mVal.toLowerCase()
+            rVal !== mVal
           ) {
             isMatch = false;
             break;

@@ -4,6 +4,9 @@
 export const MAX_FILE_BYTES = 100_000_000;
 const TARGET_RATIO = 0.95;
 
+/** Receives each finished file as soon as it is generated. */
+export type OnPart = (xml: string, records: number) => void | Promise<void>;
+
 export const byteSize = (text: string) => new Blob([text]).size;
 
 const KEY_ALTERNATIVES = ['Product Number', 'Product', 'MATNR', 'Material Number', 'Customer Number', 'KUNNR', 'Vendor Code', 'Supplier Number', 'LIFNR', 'PLNNR'];
@@ -26,7 +29,8 @@ export async function splitIntoFiles(
   records: Record<string, any>[],
   primaryKey: string,
   generate: (records: Record<string, any>[]) => Promise<string>,
-  maxBytes: number = MAX_FILE_BYTES
+  maxBytes: number = MAX_FILE_BYTES,
+  onPart?: OnPart
 ): Promise<{ xml: string; records: number }[]> {
   const groups = groupByKey(records, primaryKey);
   // Large input: estimate the size from the first groups instead of building one huge file first.
@@ -37,16 +41,20 @@ export async function splitIntoFiles(
       sample.push(...g);
     }
     const estimate = (byteSize(await generate(sample)) / sample.length) * records.length;
-    if (estimate > maxBytes * TARGET_RATIO) return splitGroups(groups, records.length, estimate, primaryKey, generate, maxBytes);
+    if (estimate > maxBytes * TARGET_RATIO) return splitGroups(groups, records.length, estimate, primaryKey, generate, maxBytes, onPart);
   }
   const xml = await generate(records);
   const size = byteSize(xml);
-  if (size <= maxBytes) return [{ xml, records: records.length }];
+  if (size <= maxBytes) {
+    if (!onPart) return [{ xml, records: records.length }];
+    await onPart(xml, records.length);
+    return [{ xml: '', records: records.length }]; // handed over; not kept here, so large runs don't hold every file in memory
+  }
   if (groups.length < 2) {
     const key = String(records[0]?.[primaryKey] ?? 'one record');
     throw new Error(`The data for "${key}" alone makes a file over ${Math.round(maxBytes / 1_000_000)} MB, so it cannot be split further.`);
   }
-  return splitGroups(groups, records.length, size, primaryKey, generate, maxBytes);
+  return splitGroups(groups, records.length, size, primaryKey, generate, maxBytes, onPart);
 }
 
 const SAMPLE_RECORDS = 1000;
@@ -58,7 +66,8 @@ async function splitGroups(
   size: number,
   primaryKey: string,
   generate: (records: Record<string, any>[]) => Promise<string>,
-  maxBytes: number
+  maxBytes: number,
+  onPart?: OnPart
 ): Promise<{ xml: string; records: number }[]> {
   const n = Math.min(groups.length, Math.max(2, Math.ceil(size / (maxBytes * TARGET_RATIO))));
   const perChunk = Math.ceil(total / n);
@@ -73,6 +82,6 @@ async function splitGroups(
   }
   if (cur.length) chunks.push(cur);
   const out: { xml: string; records: number }[] = [];
-  for (const c of chunks) out.push(...(await splitIntoFiles(c, primaryKey, generate, maxBytes)));
+  for (const c of chunks) out.push(...(await splitIntoFiles(c, primaryKey, generate, maxBytes, onPart)));
   return out;
 }

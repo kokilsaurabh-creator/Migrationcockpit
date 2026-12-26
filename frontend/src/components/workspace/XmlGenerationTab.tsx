@@ -11,7 +11,7 @@ import { useProject } from '../../context/ProjectContext';
 import { loadMasterSchema, getFieldDescription, getTechnicalFieldName, isKeyInMaster } from '../../utils/schemaLoader';
 import { mappingHealth } from '../../lib/mappingRules';
 import { findInFileDuplicates } from '../../lib/inFileChecks';
-import { splitIntoFiles, byteSize } from '../../lib/splitXml';
+import { splitIntoFiles, byteSize, MAX_FILE_BYTES, OnPart } from '../../lib/splitXml';
 import { findWrapOverflows } from '../../utils/textWrapper';
 import { buildTemplateColumns, detectHeaderRow, downloadTemplateWorkbook } from '../../lib/templateWorkbook';
 import { fetchMappingsForProject } from '../../services/mappingService';
@@ -25,6 +25,7 @@ import { FieldMapping, FixedRuleRecord, DuplicateCheckResult, GenerationExceptio
 import { DataGrid } from '../common/DataGrid';
 import { Toast } from '../common/Toast';
 import { DuplicateWarningModal } from './DuplicateWarningModal';
+import { Modal } from '../common/Modal';
 import { ExceptionAlertModal } from './ExceptionAlertModal';
 import { api, ApiError, errorMessage, ws } from '../../lib/api';
 
@@ -66,9 +67,10 @@ function remapSanityIds(ids: Set<string>, deleted: Set<number>): Set<string> {
   return out;
 }
 
-async function gzipBase64(text: string): Promise<string | null> {
+async function gzipBase64(data: string | Blob): Promise<string | null> {
   if (typeof CompressionStream === 'undefined') return null;
-  const buf = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  const blob = typeof data === 'string' ? new Blob([data]) : data;
+  const buf = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
   const bytes = new Uint8Array(buf);
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -127,7 +129,8 @@ export const XmlGenerationTab: React.FC = () => {
   const [fileName, setFileName] = useState<string>('');
   const [expandedCount, setExpandedCount] = useState<number>(0);
   const [generatedXml, setGeneratedXml] = useState<string | null>(null);
-  const [parts, setParts] = useState<{ name: string; xml: string; bytes: number; records: number }[]>([]);
+  const [parts, setParts] = useState<{ name: string; blob: Blob; bytes: number; records: number }[]>([]);
+  const [genProgress, setGenProgress] = useState<string | null>(null);
   const [historyNote, setHistoryNote] = useState<string | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -246,7 +249,7 @@ export const XmlGenerationTab: React.FC = () => {
     }
   };
 
-  const saveToHistory = async (xml: string, records: number, expanded: number, filename: string): Promise<string> => {
+  const saveToHistory = async (xml: string | Blob, records: number, expanded: number, filename: string): Promise<string> => {
     try {
       const gz = await gzipBase64(xml);
       if (!gz) return 'This browser cannot compress the file, so it was not added to History.';
@@ -261,16 +264,50 @@ export const XmlGenerationTab: React.FC = () => {
   };
 
   /** Generates one file, or several files of at most 100 MB each, split between record groups. */
-  const buildParts = (records: Record<string, any>[], sLocs: Awaited<ReturnType<typeof fetchPlantSLocMappings>>) =>
-    splitIntoFiles(records, config.primaryKey, (chunk) => generateXmlPayload(selectedMaster, schema, allMappings, savedRules, chunk, sLocs));
+  const buildParts = (records: Record<string, any>[], sLocs: Awaited<ReturnType<typeof fetchPlantSLocMappings>>, onPart: OnPart) =>
+    splitIntoFiles(records, config.primaryKey, (chunk) => generateXmlPayload(selectedMaster, schema, allMappings, savedRules, chunk, sLocs), MAX_FILE_BYTES, onPart);
 
   const outputName = () => `${currentProject}_${selectedMaster.replace(/\s+/g, '_')}_Payload.xml`;
 
-  const handleExecuteMigration = async (recordsToUse?: Record<string, any>[], overrideAllowedSanityIds?: Set<string>) => {
+  // Rows without the key column (Customer Number, Product Number …) are left out by the generator,
+  // because the key links a record's rows across the SAP views. Ask before that happens.
+  const keyCol = config.primaryKey;
+  const [keyCheck, setKeyCheck] = useState<{ missing: number; total: number; records: Record<string, any>[] } | null>(null);
+  const [keyPrefix, setKeyPrefix] = useState('');
+  const [keyStart, setKeyStart] = useState('1');
+  const isMissingKey = (r: Record<string, any>) => !String(r[keyCol] ?? '').trim();
+
+  const fillKeys = () => {
+    if (!keyCheck) return;
+    const start = Math.max(0, parseInt(keyStart, 10) || 1);
+    const taken = new Set(keyCheck.records.map((r) => String(r[keyCol] ?? '').trim()).filter(Boolean));
+    let n = start;
+    const width = String(start + keyCheck.missing).length;
+    const filled = keyCheck.records.map((r) => {
+      if (!isMissingKey(r)) return r;
+      let id = `${keyPrefix}${String(n++).padStart(width, '0')}`;
+      while (taken.has(id)) id = `${keyPrefix}${String(n++).padStart(width, '0')}`;
+      taken.add(id);
+      return { ...r, [keyCol]: id };
+    });
+    setRunLog((prev) => ({ ...prev, corrected: [...prev.corrected, { row: 0, field: keyCol, value: `${keyCheck.missing} blank value(s) filled with running numbers from ${keyPrefix}${String(start).padStart(width, '0')}` }] }));
+    setKeyCheck(null);
+    setUploadedRecords(filled);
+    handleExecuteMigration(filled, undefined, true);
+  };
+
+  const handleExecuteMigration = async (recordsToUse?: Record<string, any>[], overrideAllowedSanityIds?: Set<string>, keyChecked = false) => {
     const records = recordsToUse || uploadedRecords;
     if (records.length === 0) {
       setToast({ type: 'error', msg: 'Upload the source data Excel file first.' });
       return;
+    }
+    if (!keyChecked) {
+      const missing = records.filter(isMissingKey).length;
+      if (missing > 0) {
+        setKeyCheck({ missing, total: records.length, records });
+        return;
+      }
     }
     setExecuting(true);
     setHistoryNote(null);
@@ -294,36 +331,44 @@ export const XmlGenerationTab: React.FC = () => {
       }
 
       const plantSLocMappings = await fetchPlantSLocMappings(currentProject || '');
-      const built = await buildParts(records, plantSLocMappings);
-      const expanded = expandRawRecords(selectedMaster, savedRules, records, allMappings);
-      const named = built.map((p, i) => ({
-        name: built.length === 1 ? outputName() : outputName().replace(/\.xml$/, `_part${i + 1}of${built.length}.xml`),
-        xml: p.xml, bytes: byteSize(p.xml), records: p.records
-      }));
-      setExpandedCount(expanded.length);
-      setParts(named);
-      setGeneratedXml(named[0].xml);
+      let before: Record<string, number> | null = null;
       try {
-        const empty = await fetch(`/templates/${encodeURIComponent(config.xmlTemplateFile)}`).then((r) => r.text());
-        const before = rowsPerSheet(empty);
-        const total: Record<string, number> = {};
-        named.forEach((p) => Object.entries(rowsPerSheet(p.xml)).forEach(([k, v]) => (total[k] = (total[k] || 0) + v - (before[k] || 0))));
-        setSheetCounts(Object.keys(total).map((sheet) => ({ sheet, rows: total[sheet] })).filter((x) => x.rows > 0));
+        before = rowsPerSheet(await fetch(`/templates/${encodeURIComponent(config.xmlTemplateFile)}`).then((r) => r.text()));
       } catch {
-        setSheetCounts([]);
+        before = null;
       }
+      // Each file becomes a Blob as soon as it is generated, so large runs don't keep every file in memory as text.
+      const files: { blob: Blob; bytes: number; records: number }[] = [];
+      const total: Record<string, number> = {};
+      setGenProgress('Generating the XML…');
+      await new Promise((r) => setTimeout(r, 30));
+      await buildParts(records, plantSLocMappings, async (xml, n) => {
+        files.push({ blob: new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8;' }), bytes: byteSize(xml), records: n });
+        if (before) Object.entries(rowsPerSheet(xml)).forEach(([k, v]) => (total[k] = (total[k] || 0) + v - (before![k] || 0)));
+        setGenProgress(`Generated file ${files.length} (${files.reduce((a, f) => a + f.records, 0)} of ${records.length} source records)…`);
+        await new Promise((r) => setTimeout(r, 30)); // let the screen update between files
+      });
+      const named = files.map((f, i) => ({
+        ...f, name: files.length === 1 ? outputName() : outputName().replace(/\.xml$/, `_part${i + 1}of${files.length}.xml`)
+      }));
+      const expandedTotal = records.length > 5000 ? null : expandRawRecords(selectedMaster, savedRules, records, allMappings).length;
+      setExpandedCount(expandedTotal ?? total['Sales Data'] ?? records.length);
+      setParts(named);
+      setGeneratedXml(named[0].name);
+      setSheetCounts(before ? Object.keys(total).map((sheet) => ({ sheet, rows: total[sheet] })).filter((x) => x.rows > 0) : []);
       setToast({ type: 'success', msg: named.length === 1
-        ? `XML generated for ${expanded.length} record combinations (${records.length} source records).`
+        ? `XML generated (${records.length} source records).`
         : `XML generated in ${named.length} files of up to 100 MB each (${records.length} source records).` });
       (async () => {
         const notes: string[] = [];
-        for (const p of named) notes.push(await saveToHistory(p.xml, p.records, expanded.length, p.name));
+        for (const p of named) notes.push(await saveToHistory(p.blob, p.records, expandedTotal ?? p.records, p.name));
         setHistoryNote(named.length === 1 ? notes[0] : `History: ${notes.filter((n) => n.startsWith('Saved')).length} of ${named.length} files saved. ${notes.find((n) => !n.startsWith('Saved')) || ''}`.trim());
       })();
     } catch (err) {
       setToast({ type: 'error', msg: `XML generation failed: ${errorMessage(err)}` });
     } finally {
       setExecuting(false);
+      setGenProgress(null);
     }
   };
 
@@ -349,9 +394,8 @@ export const XmlGenerationTab: React.FC = () => {
     handleExecuteMigration(filteredRecords, remapSanityIds(allowedSanityIds, deletedIndices));
   };
 
-  const downloadPart = (p: { name: string; xml: string }) => {
-    const blob = new Blob([p.xml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
+  const downloadPart = (p: { name: string; blob: Blob }) => {
+    const url = URL.createObjectURL(p.blob);
     const link = document.createElement('a');
     link.href = url;
     link.setAttribute('download', p.name);
@@ -490,6 +534,37 @@ export const XmlGenerationTab: React.FC = () => {
         onSaveAndRetry={handleApplyCorrections}
       />
 
+      <Modal open={!!keyCheck} onClose={() => setKeyCheck(null)} title={`${keyCheck?.missing ?? 0} of ${keyCheck?.total ?? 0} rows have no ${keyCol}`}
+        footer={<>
+          <button className="btn-ghost" onClick={() => setKeyCheck(null)}>Cancel</button>
+          {keyCheck && keyCheck.missing < keyCheck.total && (
+            <button className="btn-secondary" onClick={() => { const r = keyCheck.records; setKeyCheck(null); handleExecuteMigration(r, undefined, true); }}>
+              Leave those rows out
+            </button>
+          )}
+          <button className="btn-primary" onClick={fillKeys}>Fill running numbers and generate</button>
+        </>}>
+        <div className="space-y-3 text-sm text-slate-700">
+          <p>
+            SAP links each record's rows across the views (General Data, Sales Data, Company Data …) by <b>{keyCol}</b>.
+            Rows without it are left out of the XML{keyCheck && keyCheck.missing === keyCheck.total ? ', so the file would have no data at all' : ''}.
+          </p>
+          <p>
+            If SAP gives the numbers itself (internal number range), any unique value works here: the migration uses it only to link the rows.
+            If the numbers are external, fill the real numbers in the Excel file instead.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block"><span className="label">Prefix (optional)</span>
+              <input className="input mt-1" value={keyPrefix} maxLength={6} onChange={(e) => setKeyPrefix(e.target.value.replace(/\s/g, '').toUpperCase())} placeholder="e.g. C" /></label>
+            <label className="block"><span className="label">Start at</span>
+              <input className="input mt-1" value={keyStart} inputMode="numeric" onChange={(e) => setKeyStart(e.target.value.replace(/\D/g, ''))} /></label>
+          </div>
+          <p className="text-xs text-slate-500">
+            Example: {keyPrefix}{String(Math.max(0, parseInt(keyStart, 10) || 1)).padStart(String((parseInt(keyStart, 10) || 1) + (keyCheck?.missing ?? 0)).length, '0')}.
+            Rows that already have a {keyCol} keep it; the numbers are also listed in the run report.
+          </p>
+        </div>
+      </Modal>
       {showDuplicateModal && duplicateResult && (
         <DuplicateWarningModal
           result={duplicateResult}
@@ -713,7 +788,7 @@ export const XmlGenerationTab: React.FC = () => {
         actions={
           <button onClick={() => handleExecuteMigration()} disabled={executing || uploadedRecords.length === 0} className="btn-primary px-5">
             {executing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current" />}
-            {executing ? 'Generating…' : generatedXml ? 'Generate again' : 'Generate XML'}
+            {executing ? (genProgress || 'Checking…') : generatedXml ? 'Generate again' : 'Generate XML'}
           </button>
         }
       >

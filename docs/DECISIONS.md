@@ -262,3 +262,23 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
   |---|---|---|---|
   | 30,000 rows (10,000 customers × 3 sales areas) | 155 s → 4.7 s | 30 s → 18 s | 3 files of 72 MB; 10,000 General Data, 30,000 Sales Data, 10,000 Company Data rows |
   | 10,000 rows, `*` Distribution Channel with 3 rules | – | 6 s | 30,000 Sales Data rows, 2 files of 77 MB |
+
+## 15. Real 28,000-customer upload: blank key, speed, memory, PAN check (27 Dec)
+
+Tested with a real project file: 28,061 customers with `*` Distribution Channel and Division, and 2,160 Fixed Rules, giving 335,775 sales areas.
+
+- **Blank key column.** Rows without the key (here Customer Number, blank in every row) were silently left out, so the XML had no data.
+  - Generating now stops and asks first.
+  - You can fill running numbers (optional prefix and start number; values already used are skipped), leave those rows out, or cancel.
+  - Filled numbers are noted in the run report.
+- **Speed, with byte-identical output** (checked by hash on 3,000 rows):
+  - each Fixed Rule's key values are read once, not once per row and rule;
+  - the per-mapping schema lookups are done once, not once per row;
+  - the per-cell schema search is gone.
+  - Full file: validation 2.5 min → 11 s; generation 333 s → about 105 s.
+- **Memory:** each finished file becomes a Blob straight away, so all the text is not kept at once. Peak memory went from 3.4 GB to 1.0 GB in the test. The button shows progress ("Generated file 3 …").
+- **PAN check:**
+  - A GSTIN in a generic Tax Number column is no longer reported as an invalid PAN (330 false alarms in the first 500 rows).
+  - An Identification Type set by a Fixed Value (PAN) now makes the Identification Number column get the PAN check.
+  - Result on the full file: 4 real issues.
+- **Result:** 14 files of about 89 MB; 28,061 General Data, 335,775 Sales Data and 28,061 Company Data rows.

@@ -60,6 +60,11 @@ export function validateDataSanity(
 
   if (!uploadedRecords || uploadedRecords.length === 0) return exceptions;
 
+  // Identification Type set once for all rows by a Fixed Value mapping (e.g. "PAN").
+  const fixedIdType = normalizeVal(
+    allMappings.find((m) => m.mapping_type === 'Fixed Values' && /^(IDENTIFICATION_TYPE|Identification Type)$/i.test(m.field_name))?.fixed_value || ''
+  );
+
   uploadedRecords.forEach((record, index) => {
     const rowIndex = record._originalIndex ?? index;
 
@@ -83,13 +88,14 @@ export function validateDataSanity(
       ['PAN', 'PAN Number', 'Permanent Account Number', 'PAN_NO', 'PAN_NUM', 'TAX_NUMBER'],
       masterType
     );
-    if (generalPan.value) {
+    // A GSTIN in a generic "Tax Number" column is not a PAN; it is checked as a GSTIN below.
+    if (generalPan.value && !GSTIN_REGEX.test(generalPan.value.toUpperCase())) {
       panVal = generalPan.value;
       panFieldName = generalPan.key || 'PAN Number';
     }
 
     // 1b. Look in Identification Numbers tab / fields
-    const idTypeVal = normalizeVal(record['IDENTIFICATION_TYPE'] || record['Identification Type'] || '');
+    const idTypeVal = normalizeVal(record['IDENTIFICATION_TYPE'] || record['Identification Type'] || '') || fixedIdType;
     const idNumVal = normalizeVal(record['IDENTIFICATION_NUMBER'] || record['Identification Number'] || '');
 
     if (idTypeVal.toUpperCase() === 'PAN' || idTypeVal.toUpperCase().includes('PERMANENT ACCOUNT')) {
