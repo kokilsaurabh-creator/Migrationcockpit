@@ -11,6 +11,7 @@ import { useProject } from '../../context/ProjectContext';
 import { loadMasterSchema, getFieldDescription, getTechnicalFieldName, isKeyInMaster } from '../../utils/schemaLoader';
 import { mappingHealth } from '../../lib/mappingRules';
 import { findInFileDuplicates } from '../../lib/inFileChecks';
+import { splitIntoFiles, byteSize } from '../../lib/splitXml';
 import { findWrapOverflows } from '../../utils/textWrapper';
 import { buildTemplateColumns, detectHeaderRow, downloadTemplateWorkbook } from '../../lib/templateWorkbook';
 import { fetchMappingsForProject } from '../../services/mappingService';
@@ -126,6 +127,7 @@ export const XmlGenerationTab: React.FC = () => {
   const [fileName, setFileName] = useState<string>('');
   const [expandedCount, setExpandedCount] = useState<number>(0);
   const [generatedXml, setGeneratedXml] = useState<string | null>(null);
+  const [parts, setParts] = useState<{ name: string; xml: string; bytes: number; records: number }[]>([]);
   const [historyNote, setHistoryNote] = useState<string | null>(null);
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -209,6 +211,7 @@ export const XmlGenerationTab: React.FC = () => {
         const expanded = expandRawRecords(selectedMaster, savedRules, data, allMappings);
         setExpandedCount(expanded.length);
         setGeneratedXml(null);
+        setParts([]);
         setDuplicateResult(null);
         setSapNotice(null);
         setToast({
@@ -243,19 +246,23 @@ export const XmlGenerationTab: React.FC = () => {
     }
   };
 
-  const saveToHistory = async (xml: string, records: number, expanded: number, filename: string) => {
+  const saveToHistory = async (xml: string, records: number, expanded: number, filename: string): Promise<string> => {
     try {
       const gz = await gzipBase64(xml);
-      if (!gz) return setHistoryNote('This browser cannot compress the file, so it was not added to History.');
-      if (gz.length > MAX_HISTORY_BYTES) return setHistoryNote('This file is too large to keep in History. Download it now.');
+      if (!gz) return 'This browser cannot compress the file, so it was not added to History.';
+      if (gz.length > MAX_HISTORY_BYTES) return 'Too large to keep in History. Download it now.';
       await api(`${ws(currentProject!, selectedMaster)}/runs`, {
         body: { filename, source_records: records, expanded_records: expanded, xml_gz: gz }
       });
-      setHistoryNote('Saved to History, where it can be downloaded again.');
+      return 'Saved to History, where it can be downloaded again.';
     } catch (err) {
-      setHistoryNote(`Not saved to History (${errorMessage(err)}). Download it now.`);
+      return `Not saved to History (${errorMessage(err)}). Download it now.`;
     }
   };
+
+  /** Generates one file, or several files of at most 100 MB each, split between record groups. */
+  const buildParts = (records: Record<string, any>[], sLocs: Awaited<ReturnType<typeof fetchPlantSLocMappings>>) =>
+    splitIntoFiles(records, config.primaryKey, (chunk) => generateXmlPayload(selectedMaster, schema, allMappings, savedRules, chunk, sLocs));
 
   const outputName = () => `${currentProject}_${selectedMaster.replace(/\s+/g, '_')}_Payload.xml`;
 
@@ -287,20 +294,32 @@ export const XmlGenerationTab: React.FC = () => {
       }
 
       const plantSLocMappings = await fetchPlantSLocMappings(currentProject || '');
-      const xmlResult = await generateXmlPayload(selectedMaster, schema, allMappings, savedRules, records, plantSLocMappings);
+      const built = await buildParts(records, plantSLocMappings);
       const expanded = expandRawRecords(selectedMaster, savedRules, records, allMappings);
+      const named = built.map((p, i) => ({
+        name: built.length === 1 ? outputName() : outputName().replace(/\.xml$/, `_part${i + 1}of${built.length}.xml`),
+        xml: p.xml, bytes: byteSize(p.xml), records: p.records
+      }));
       setExpandedCount(expanded.length);
-      setGeneratedXml(xmlResult);
+      setParts(named);
+      setGeneratedXml(named[0].xml);
       try {
         const empty = await fetch(`/templates/${encodeURIComponent(config.xmlTemplateFile)}`).then((r) => r.text());
         const before = rowsPerSheet(empty);
-        const after = rowsPerSheet(xmlResult);
-        setSheetCounts(Object.keys(after).map((sheet) => ({ sheet, rows: after[sheet] - (before[sheet] || 0) })).filter((x) => x.rows > 0));
+        const total: Record<string, number> = {};
+        named.forEach((p) => Object.entries(rowsPerSheet(p.xml)).forEach(([k, v]) => (total[k] = (total[k] || 0) + v - (before[k] || 0))));
+        setSheetCounts(Object.keys(total).map((sheet) => ({ sheet, rows: total[sheet] })).filter((x) => x.rows > 0));
       } catch {
         setSheetCounts([]);
       }
-      setToast({ type: 'success', msg: `XML generated for ${expanded.length} record combinations (${records.length} source records).` });
-      saveToHistory(xmlResult, records.length, expanded.length, outputName());
+      setToast({ type: 'success', msg: named.length === 1
+        ? `XML generated for ${expanded.length} record combinations (${records.length} source records).`
+        : `XML generated in ${named.length} files of up to 100 MB each (${records.length} source records).` });
+      (async () => {
+        const notes: string[] = [];
+        for (const p of named) notes.push(await saveToHistory(p.xml, p.records, expanded.length, p.name));
+        setHistoryNote(named.length === 1 ? notes[0] : `History: ${notes.filter((n) => n.startsWith('Saved')).length} of ${named.length} files saved. ${notes.find((n) => !n.startsWith('Saved')) || ''}`.trim());
+      })();
     } catch (err) {
       setToast({ type: 'error', msg: `XML generation failed: ${errorMessage(err)}` });
     } finally {
@@ -330,17 +349,22 @@ export const XmlGenerationTab: React.FC = () => {
     handleExecuteMigration(filteredRecords, remapSanityIds(allowedSanityIds, deletedIndices));
   };
 
-  const handleDownloadXml = () => {
-    if (!generatedXml) return;
-    const blob = new Blob([generatedXml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+  const downloadPart = (p: { name: string; xml: string }) => {
+    const blob = new Blob([p.xml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', outputName());
+    link.setAttribute('download', p.name);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  };
+  const handleDownloadXml = async () => {
+    for (let i = 0; i < parts.length; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 800)); // browsers block several downloads fired at once
+      downloadPart(parts[i]);
+    }
   };
 
   const gridColumns = templateColumns.map((col) => ({ key: col, header: col }));
@@ -700,17 +724,33 @@ export const XmlGenerationTab: React.FC = () => {
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-sm font-bold text-emerald-900">XML file ready</p>
-                  <p className="text-xs text-emerald-800/80 mt-0.5">{outputName()} · {uploadedRecords.length} source records · {expandedCount} record combinations</p>
+                  <p className="text-xs text-emerald-800/80 mt-0.5">
+                    {parts.length > 1 ? `${parts.length} files (SAP's 100 MB limit)` : outputName()} · {uploadedRecords.length} source records · {expandedCount} record combinations
+                  </p>
                   {historyNote && <p className="text-[11px] text-emerald-800/70 mt-1">{historyNote}</p>}
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button onClick={downloadReport} className="btn-secondary"><FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Run report</button>
                 <button onClick={handleDownloadXml} className="btn bg-emerald-600 text-white hover:bg-emerald-700 px-5 py-2.5">
-                  <Download className="w-4 h-4" /> Download XML
+                  <Download className="w-4 h-4" /> {parts.length > 1 ? `Download all ${parts.length} files` : 'Download XML'}
                 </button>
               </div>
             </div>
+            {parts.length > 1 && (
+              <div className="border-t border-emerald-200/70 px-4 py-3 text-xs">
+                <p className="font-semibold text-slate-700 mb-1.5">The data was split so that no file is over 100 MB. Each material, BOM or routing stays in one file. Load the files one after another.</p>
+                <ul className="space-y-1">
+                  {parts.map((p) => (
+                    <li key={p.name} className="flex items-center justify-between gap-3">
+                      <span className="font-mono text-slate-700 truncate">{p.name}</span>
+                      <span className="text-slate-500 shrink-0">{p.records} source records · {(p.bytes / 1_000_000).toFixed(1)} MB</span>
+                      <button onClick={() => downloadPart(p)} className="btn-ghost shrink-0 px-2 py-1"><Download className="w-3.5 h-3.5" /> Download</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="border-t border-emerald-200/70 px-4 py-3 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div>
                 <p className="font-semibold text-slate-700 mb-1.5">Rows per SAP view</p>

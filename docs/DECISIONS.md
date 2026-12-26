@@ -240,3 +240,14 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
 - **Name and street wrapping** now runs only for Customer and Vendor.
 - **SAP:** the plant code check works. The duplicate check says it is not available for production versions yet.
 - **No database change.**
+
+## 13. XML files over 100 MB (27 Dec)
+
+- **Splitting:** when a generated XML would be over 100 MB, the source records are split and each part is generated separately (`frontend/src/lib/splitXml.ts`).
+  - The limit is 100,000,000 bytes (decimal MB, the stricter reading). Parts are aimed at about 95 MB.
+  - Records are split between keys, so one material, customer, supplier, BOM or routing is never in two files. Every sheet of that record goes in the same file.
+  - A part still over the limit is split again. If one key's data alone is over 100 MB, generation stops with a message naming it.
+- **Names:** files are named `…_Payload_part1of3.xml` and so on.
+- **Screen:** shows each file's size and record count, with its own download button and "Download all".
+- **History:** each part is saved separately, if small enough.
+- **Tested** with a 600 kB limit on 300 BOMs: every part under the limit, all rows kept, no BOM in two files.
