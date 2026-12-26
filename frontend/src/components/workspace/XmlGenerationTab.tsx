@@ -1,13 +1,15 @@
 // frontend/src/components/workspace/XmlGenerationTab.tsx
 // The transformation itself (expandRawRecords, validateXmlPayload, validateDataSanity, generateXmlPayload)
 // is the unchanged engine and still runs in the browser, called in the same order with the same inputs.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import {
-  Download, Upload, Play, CheckCircle2, Loader2, FileSpreadsheet, Sparkles, ShieldAlert, ShieldCheck, AlertTriangle, Info, X
+  Download, Upload, Play, CheckCircle2, Loader2, FileSpreadsheet, Sparkles, ShieldAlert, ShieldCheck, AlertTriangle, Info, X,
+  ClipboardCheck, ChevronDown, ArrowRight, FileWarning
 } from 'lucide-react';
 import { useProject } from '../../context/ProjectContext';
-import { loadMasterSchema } from '../../utils/schemaLoader';
+import { loadMasterSchema, getFieldDescription, getTechnicalFieldName, isKeyInMaster } from '../../utils/schemaLoader';
+import { mappingHealth } from '../../lib/mappingRules';
 import { buildTemplateColumns, detectHeaderRow, downloadTemplateWorkbook } from '../../lib/templateWorkbook';
 import { fetchMappingsForProject } from '../../services/mappingService';
 import { fetchProjectRules } from '../../services/rulesService';
@@ -70,6 +72,26 @@ async function gzipBase64(text: string): Promise<string | null> {
   return btoa(bin);
 }
 
+/** Data rows added to each sheet: rows in the generated file minus rows in the empty template. */
+function rowsPerSheet(xml: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  const parts = xml.split('<Worksheet ss:Name="').slice(1);
+  for (const part of parts) {
+    const name = part.slice(0, part.indexOf('"'));
+    const table = part.split('</Table>')[0];
+    out[name] = (table.match(/<Row[\s>]/g) || []).length;
+  }
+  return out;
+}
+
+type RunLog = {
+  corrected: { row: number; field: string; value: string }[];
+  deletedRows: number;
+  allowed: DataSanityException[];
+  duplicatesLeftOut: string[];
+};
+const EMPTY_LOG: RunLog = { corrected: [], deletedRows: 0, allowed: [], duplicatesLeftOut: [] };
+
 const Step: React.FC<{ n: number; title: string; desc: React.ReactNode; done?: boolean; children?: React.ReactNode; actions?: React.ReactNode }> = ({
   n, title, desc, done, children, actions
 }) => (
@@ -91,7 +113,7 @@ const Step: React.FC<{ n: number; title: string; desc: React.ReactNode; done?: b
 );
 
 export const XmlGenerationTab: React.FC = () => {
-  const { currentProject, selectedMaster } = useProject();
+  const { currentProject, selectedMaster, setWorkspaceTab, setFocus } = useProject();
   const config = MASTER_CONFIGS[selectedMaster];
   const schema = loadMasterSchema(selectedMaster);
 
@@ -117,6 +139,10 @@ export const XmlGenerationTab: React.FC = () => {
   const [exceptions, setExceptions] = useState<GenerationException[]>([]);
   const [sanityExceptions, setSanityExceptions] = useState<DataSanityException[]>([]);
   const [showExceptionModal, setShowExceptionModal] = useState<boolean>(false);
+  const [fileHeaders, setFileHeaders] = useState<string[]>([]);
+  const [runLog, setRunLog] = useState<RunLog>(EMPTY_LOG);
+  const [sheetCounts, setSheetCounts] = useState<{ sheet: string; rows: number }[]>([]);
+  const [showReadiness, setShowReadiness] = useState(false);
 
   useEffect(() => {
     if (!currentProject) return;
@@ -169,6 +195,11 @@ export const XmlGenerationTab: React.FC = () => {
           grouped ? { defval: '', range: topRange.s.r + 1 } : { defval: '' }
         );
 
+        const headerSet = new Set<string>();
+        data.forEach((r) => Object.keys(r).forEach((k) => headerSet.add(k)));
+        setFileHeaders([...headerSet].filter((h) => !h.startsWith('__EMPTY')));
+        setRunLog(EMPTY_LOG);
+        setSheetCounts([]);
         setUploadedRecords(data);
         setFileName(file.name);
         const expanded = expandRawRecords(selectedMaster, savedRules, data, allMappings);
@@ -256,6 +287,14 @@ export const XmlGenerationTab: React.FC = () => {
       const expanded = expandRawRecords(selectedMaster, savedRules, records, allMappings);
       setExpandedCount(expanded.length);
       setGeneratedXml(xmlResult);
+      try {
+        const empty = await fetch(`/templates/${encodeURIComponent(config.xmlTemplateFile)}`).then((r) => r.text());
+        const before = rowsPerSheet(empty);
+        const after = rowsPerSheet(xmlResult);
+        setSheetCounts(Object.keys(after).map((sheet) => ({ sheet, rows: after[sheet] - (before[sheet] || 0) })).filter((x) => x.rows > 0));
+      } catch {
+        setSheetCounts([]);
+      }
       setToast({ type: 'success', msg: `XML generated for ${expanded.length} record combinations (${records.length} source records).` });
       saveToHistory(xmlResult, records.length, expanded.length, outputName());
     } catch (err) {
@@ -273,6 +312,16 @@ export const XmlGenerationTab: React.FC = () => {
       if (updatedRecords[rowIndex]) updatedRecords[rowIndex] = { ...updatedRecords[rowIndex], ...corrections[rowIndex] };
     });
     const filteredRecords = updatedRecords.filter((_, idx) => !deletedIndices.has(idx));
+    setRunLog((prev) => ({
+      ...prev,
+      corrected: [
+        ...prev.corrected,
+        ...Object.entries(corrections).flatMap(([row, vals]) =>
+          Object.entries(vals).map(([field, value]) => ({ row: Number(row) + 1, field, value: String(value) })))
+      ],
+      deletedRows: prev.deletedRows + deletedIndices.size,
+      allowed: sanityExceptions.filter((x) => allowedSanityIds.has(x.id))
+    }));
     setUploadedRecords(filteredRecords);
     handleExecuteMigration(filteredRecords, remapSanityIds(allowedSanityIds, deletedIndices));
   };
@@ -291,6 +340,67 @@ export const XmlGenerationTab: React.FC = () => {
   };
 
   const gridColumns = templateColumns.map((col) => ({ key: col, header: col }));
+
+  // --- readiness: problems in the setup that would make the XML incomplete ---
+  const readiness = useMemo(() => {
+    const health = mappingHealth(selectedMaster, allMappings);
+    const ruleFields = Array.from(new Set(
+      allMappings.filter((m) => m.mapping_type === 'Based on Fixed Rules')
+        .map((m) => getTechnicalFieldName(m.field_name, selectedMaster))
+        .filter((f) => isKeyInMaster(f, selectedMaster))
+    ));
+    const noRuleValue = ruleFields.filter((f) => {
+      const d = getFieldDescription(f, selectedMaster);
+      return !savedRules.some((r) => String(r[f] ?? r[d] ?? '').trim());
+    });
+    return {
+      health,
+      mandatoryBlank: health.reduce((n, v) => n + v.mandatoryBlank.length, 0),
+      fixedEmpty: health.reduce((n, v) => n + v.fixedEmpty.length, 0),
+      noRuleValue
+    };
+  }, [allMappings, savedRules, selectedMaster]);
+  const readinessCount = readiness.mandatoryBlank + readiness.fixedEmpty + readiness.noRuleValue.length;
+  const openField = (view: string, field?: string) => {
+    setFocus({ view, field });
+    setWorkspaceTab('mapping');
+  };
+
+  // --- columns of the uploaded file compared with the template ---
+  const columnCheck = useMemo(() => {
+    if (!fileHeaders.length) return null;
+    const norm = (x: string) => x.trim().toLowerCase();
+    const inFile = new Set(fileHeaders.map(norm));
+    const known = new Set<string>();
+    Object.values(schema).forEach((fs) => fs.forEach((f) => { known.add(norm(f.field_name)); if (f.description) known.add(norm(f.description)); }));
+    templateColumns.forEach((c) => known.add(norm(c)));
+    return {
+      missing: templateColumns.filter((c) => !inFile.has(norm(c))),
+      unknown: fileHeaders.filter((h) => !known.has(norm(h)))
+    };
+  }, [fileHeaders, templateColumns, schema]);
+
+  const downloadReport = () => {
+    const wb = XLSX.utils.book_new();
+    const summary = [
+      { Item: 'Project', Value: currentProject || '' },
+      { Item: 'Master data', Value: selectedMaster },
+      { Item: 'Source file', Value: fileName },
+      { Item: 'Source records used', Value: uploadedRecords.length },
+      { Item: 'Record combinations in XML', Value: expandedCount },
+      { Item: 'Cells corrected', Value: runLog.corrected.length },
+      { Item: 'Rows removed in checks', Value: runLog.deletedRows },
+      { Item: 'Data warnings allowed', Value: runLog.allowed.length },
+      { Item: 'SAP duplicates left out', Value: runLog.duplicatesLeftOut.length },
+      { Item: 'Generated', Value: new Date().toLocaleString() }
+    ];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'Summary');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheetCounts.map((x) => ({ 'SAP view': x.sheet, Rows: x.rows }))), 'Rows per view');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(runLog.corrected.length ? runLog.corrected.map((c) => ({ Row: c.row, Field: c.field, 'New value': c.value })) : [{ Note: 'No corrections' }]), 'Corrections');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(runLog.allowed.length ? runLog.allowed.map((a) => ({ Row: a.rowIndex + 1, Check: a.checkType, Field: a.fieldName, Value: a.currentValue, Message: a.message })) : [{ Note: 'No warnings allowed' }]), 'Allowed warnings');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(runLog.duplicatesLeftOut.length ? runLog.duplicatesLeftOut.map((id) => ({ 'Left out (SAP duplicate)': id })) : [{ Note: 'None' }]), 'Duplicates');
+    XLSX.writeFile(wb, outputName().replace(/_Payload\.xml$/, '_Run_Report.xlsx'));
+  };
   const wildcardInfo =
     selectedMaster === 'Material Master' ? 'Plant & Distribution Channel'
       : selectedMaster === 'Customer Master' ? 'Distribution Channel & Division'
@@ -334,6 +444,10 @@ export const XmlGenerationTab: React.FC = () => {
               return wasMatched ? allowedSet.has(recId) : true;
             });
             setUploadedRecords(filtered);
+            setRunLog((prev) => ({
+              ...prev,
+              duplicatesLeftOut: duplicateResult.matches.map((m) => m.sap_id).filter((id) => !allowedSet.has(id.trim().toUpperCase()))
+            }));
             setToast({
               type: 'success',
               msg: `Continuing with ${filtered.length} records (${uploadedRecords.length - filtered.length} disallowed records left out).`
@@ -343,33 +457,80 @@ export const XmlGenerationTab: React.FC = () => {
         />
       )}
 
+      {/* Readiness check */}
+      <section className={`card overflow-hidden ${readinessCount ? 'border-amber-200' : 'border-emerald-200'}`}>
+        <button onClick={() => setShowReadiness((v) => !v)} className="w-full flex items-center justify-between gap-3 px-5 py-3.5 text-left">
+          <span className="flex items-center gap-3">
+            <ClipboardCheck className={`w-5 h-5 ${readinessCount ? 'text-amber-500' : 'text-emerald-500'}`} />
+            <span>
+              <span className="block text-sm font-bold text-slate-900">{readinessCount ? 'Setup check: some fields will be empty in the XML' : 'Setup check: ready to generate'}</span>
+              <span className="block text-[11px] text-slate-500">
+                {readinessCount
+                  ? [
+                      readiness.mandatoryBlank && `${readiness.mandatoryBlank} mandatory field(s) left blank`,
+                      readiness.fixedEmpty && `${readiness.fixedEmpty} Fixed Value(s) without a value`,
+                      readiness.noRuleValue.length && `${readiness.noRuleValue.length} Fixed Rules field(s) that no rule fills`
+                    ].filter(Boolean).join(' · ')
+                  : 'Mappings and fixed rules have no gaps in the views you use.'}
+              </span>
+            </span>
+          </span>
+          {readinessCount > 0 && <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${showReadiness ? 'rotate-180' : ''}`} />}
+        </button>
+        {showReadiness && readinessCount > 0 && (
+          <div className="border-t border-slate-200 px-5 py-3 space-y-3 text-xs animate-fade-in">
+            {readiness.health.map((v) => (
+              <div key={v.view} className="flex flex-col md:flex-row md:items-start gap-2">
+                <button onClick={() => openField(v.view)} className="md:w-56 shrink-0 text-left font-semibold text-brand-700 hover:underline inline-flex items-center gap-1">
+                  {v.view} <ArrowRight className="w-3 h-3" />
+                </button>
+                <div className="flex flex-wrap gap-1.5">
+                  {v.fixedEmpty.map((f) => (
+                    <button key={'f' + f.field_name} onClick={() => openField(v.view, f.field_name)} className="chip bg-rose-50 text-rose-700 ring-1 ring-rose-200 hover:ring-rose-400" title="Fixed Values without a value">
+                      {f.description || f.field_name} · no value
+                    </button>
+                  ))}
+                  {v.mandatoryBlank.map((f) => (
+                    <button key={'m' + f.field_name} onClick={() => openField(v.view, f.field_name)} className="chip bg-amber-50 text-amber-800 ring-1 ring-amber-200 hover:ring-amber-400" title="Mandatory field left blank">
+                      {f.description || f.field_name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {readiness.noRuleValue.length > 0 && (
+              <div className="flex flex-col md:flex-row md:items-start gap-2">
+                <button onClick={() => setWorkspaceTab('rules')} className="md:w-56 shrink-0 text-left font-semibold text-brand-700 hover:underline inline-flex items-center gap-1">
+                  Fixed Rules <ArrowRight className="w-3 h-3" />
+                </button>
+                <div className="flex flex-wrap gap-1.5">
+                  {readiness.noRuleValue.map((f) => (
+                    <span key={f} className="chip bg-amber-50 text-amber-800 ring-1 ring-amber-200" title="Mapped as Based on Fixed Rules, but no rule gives it a value">
+                      {getFieldDescription(f, selectedMaster)} ({f}) · no rule value
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            <p className="text-[11px] text-slate-400">These do not stop generation. Click a field to open it in Field Mapping.</p>
+          </div>
+        )}
+      </section>
+
       <Step n={1} title="Download the source data template"
-        desc={<>Excel template with the key fields first, then the fields mapped as <b>Based on User Input</b> grouped by SAP view in XML order ({templateColumns.length} columns). Key columns stay frozen while you scroll.</>}
+        desc={<>Key fields first, then the fields mapped as <b>Based on User Input</b> grouped by SAP view in XML order ({templateColumns.length} columns). Key columns stay frozen while you scroll.</>}
         actions={<button onClick={handleDownloadTemplate} className="btn-secondary"><FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Download template</button>}
       />
 
       <Step n={2} title="Upload source data" done={uploadedRecords.length > 0}
         desc={<>Fill in the template and upload it. <b>*</b> in {wildcardInfo} expands to every value defined in the fixed rules.</>}
         actions={
-          <>
-            <label className="btn-secondary cursor-pointer">
-              <Upload className="w-4 h-4 text-brand-600" /> {uploadedRecords.length ? 'Replace file' : 'Select Excel file'}
-              <input type="file" accept=".xlsx, .xls" onChange={handleFileUpload} className="sr-only" aria-label="Select source data Excel file" />
-            </label>
-            <button onClick={handleCheckDuplicates} disabled={duplicateChecking || uploadedRecords.length === 0} className="btn-secondary">
-              {duplicateChecking ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldAlert className="w-4 h-4 text-amber-600" />}
-              {duplicateChecking && dupProgress ? `Checking SAP ${dupProgress.done}/${dupProgress.total}` : 'Check SAP duplicates'}
-            </button>
-          </>
+          <label className="btn-secondary cursor-pointer">
+            <Upload className="w-4 h-4 text-brand-600" /> {uploadedRecords.length ? 'Replace file' : 'Select Excel file'}
+            <input type="file" accept=".xlsx, .xls" onChange={handleFileUpload} className="sr-only" aria-label="Select source data Excel file" />
+          </label>
         }
       >
-        {sapNotice && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-700">
-            <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-            <span className="flex-1">{sapNotice} You can still generate the XML without it.</span>
-            <button onClick={() => setSapNotice(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5 text-slate-400" /></button>
-          </div>
-        )}
         {uploadedRecords.length > 0 ? (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
@@ -377,16 +538,21 @@ export const XmlGenerationTab: React.FC = () => {
                 <Sparkles className="w-4 h-4 text-amber-500" />
                 <b>{fileName}</b> · {uploadedRecords.length} source records · {expandedCount} after * expansion
               </span>
-              {duplicateResult && (
-                <span className={`chip border ${
-                  duplicateResult.highest_risk_tier === 'HARD' ? 'bg-rose-50 text-rose-700 border-rose-200'
-                    : duplicateResult.highest_risk_tier === 'SOFT' ? 'bg-amber-50 text-amber-700 border-amber-200'
-                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
-                  {duplicateResult.highest_risk_tier === 'NONE' ? <ShieldCheck className="w-3.5 h-3.5" /> : <ShieldAlert className="w-3.5 h-3.5" />}
-                  SAP duplicates: {duplicateResult.highest_risk_tier === 'NONE' ? 'none found' : `${duplicateResult.highest_risk_tier} risk`}
-                </span>
-              )}
             </div>
+            {columnCheck && (columnCheck.missing.length > 0 || columnCheck.unknown.length > 0) ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900 space-y-2">
+                <p className="flex items-center gap-2 font-semibold"><FileWarning className="w-4 h-4 text-amber-600" /> The file's columns do not match the template</p>
+                {columnCheck.missing.length > 0 && (
+                  <p><span className="font-semibold">Missing ({columnCheck.missing.length}), left empty in the XML:</span> {columnCheck.missing.join(', ')}</p>
+                )}
+                {columnCheck.unknown.length > 0 && (
+                  <p><span className="font-semibold">Not recognised ({columnCheck.unknown.length}), ignored:</span> {columnCheck.unknown.join(', ')}</p>
+                )}
+                <p className="text-[11px] text-amber-800/80">Download the template again if the mappings changed since this file was made.</p>
+              </div>
+            ) : columnCheck ? (
+              <p className="flex items-center gap-2 text-xs text-emerald-700"><CheckCircle2 className="w-4 h-4" /> All {templateColumns.length} template columns found.</p>
+            ) : null}
             <DataGrid data={uploadedRecords} columns={gridColumns} pageSize={10} />
           </div>
         ) : (
@@ -399,28 +565,80 @@ export const XmlGenerationTab: React.FC = () => {
         )}
       </Step>
 
-      <Step n={3} title="Validate and generate XML" done={!!generatedXml}
+      <Step n={3} title="Check for duplicates in SAP (optional)" done={!!duplicateResult}
+        desc={uploadedRecords.length
+          ? 'Looks up each record in the SAP system set up for this project and flags records that already exist.'
+          : 'Available after you upload the source data.'}
+        actions={
+          <button onClick={handleCheckDuplicates} disabled={duplicateChecking || uploadedRecords.length === 0} className="btn-secondary">
+            {duplicateChecking ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldAlert className="w-4 h-4 text-amber-600" />}
+            {duplicateChecking && dupProgress ? `Checking ${dupProgress.done}/${dupProgress.total}` : duplicateResult ? 'Check again' : 'Check SAP duplicates'}
+          </button>
+        }
+      >
+        {sapNotice ? (
+          <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-700">
+            <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+            <span className="flex-1">{sapNotice} You can still generate the XML without it.</span>
+            <button onClick={() => setSapNotice(null)} aria-label="Dismiss"><X className="w-3.5 h-3.5 text-slate-400" /></button>
+          </div>
+        ) : duplicateResult ? (
+          <div className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+            duplicateResult.highest_risk_tier === 'HARD' ? 'bg-rose-50 text-rose-700 border-rose-200'
+              : duplicateResult.highest_risk_tier === 'SOFT' ? 'bg-amber-50 text-amber-700 border-amber-200'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+            {duplicateResult.highest_risk_tier === 'NONE' ? <ShieldCheck className="w-4 h-4" /> : <ShieldAlert className="w-4 h-4" />}
+            <span className="flex-1">{duplicateResult.summary}</span>
+            {duplicateResult.has_duplicates && <button className="font-semibold underline" onClick={() => setShowDuplicateModal(true)}>Review</button>}
+          </div>
+        ) : null}
+      </Step>
+
+      <Step n={4} title="Validate and generate XML" done={!!generatedXml}
         desc="Checks fixed rules, mandatory fields and data sanity first. You can fix or allow each issue before the file is built."
         actions={
           <button onClick={() => handleExecuteMigration()} disabled={executing || uploadedRecords.length === 0} className="btn-primary px-5">
             {executing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current" />}
-            {executing ? 'Generating…' : 'Generate XML'}
+            {executing ? 'Generating…' : generatedXml ? 'Generate again' : 'Generate XML'}
           </button>
         }
       >
         {generatedXml && (
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 animate-fade-in">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-bold text-emerald-900">XML file ready</p>
-                <p className="text-xs text-emerald-800/80 mt-0.5">{outputName()} · {expandedCount} record combinations.</p>
-                {historyNote && <p className="text-[11px] text-emerald-800/70 mt-1">{historyNote}</p>}
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 animate-fade-in">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 px-4 py-4">
+              <div className="flex items-start gap-3">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-bold text-emerald-900">XML file ready</p>
+                  <p className="text-xs text-emerald-800/80 mt-0.5">{outputName()} · {uploadedRecords.length} source records · {expandedCount} record combinations</p>
+                  {historyNote && <p className="text-[11px] text-emerald-800/70 mt-1">{historyNote}</p>}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={downloadReport} className="btn-secondary"><FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Run report</button>
+                <button onClick={handleDownloadXml} className="btn bg-emerald-600 text-white hover:bg-emerald-700 px-5 py-2.5">
+                  <Download className="w-4 h-4" /> Download XML
+                </button>
               </div>
             </div>
-            <button onClick={handleDownloadXml} className="btn bg-emerald-600 text-white hover:bg-emerald-700 px-5 py-2.5">
-              <Download className="w-4 h-4" /> Download XML
-            </button>
+            <div className="border-t border-emerald-200/70 px-4 py-3 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div>
+                <p className="font-semibold text-slate-700 mb-1.5">Rows per SAP view</p>
+                {sheetCounts.length ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {sheetCounts.map((x) => <span key={x.sheet} className="chip bg-white text-slate-700 ring-1 ring-slate-200">{x.sheet} · {x.rows}</span>)}
+                  </div>
+                ) : <p className="text-slate-400">Not available.</p>}
+              </div>
+              <div>
+                <p className="font-semibold text-slate-700 mb-1.5">What changed during the checks</p>
+                <ul className="space-y-0.5 text-slate-600">
+                  <li>{runLog.corrected.length} cell(s) corrected · {runLog.deletedRows} row(s) removed</li>
+                  <li>{runLog.allowed.length} data warning(s) allowed</li>
+                  <li>{runLog.duplicatesLeftOut.length} SAP duplicate(s) left out</li>
+                </ul>
+              </div>
+            </div>
           </div>
         )}
       </Step>

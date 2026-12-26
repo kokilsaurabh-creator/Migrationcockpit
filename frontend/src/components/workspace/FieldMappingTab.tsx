@@ -3,29 +3,22 @@
 // Edits must be saved (or discarded) before another view, tab, master or screen can open.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useProject } from '../../context/ProjectContext';
-import { getLegacyViewInfo, loadMasterSchema, getTechnicalFieldName } from '../../utils/schemaLoader';
+import { getLegacyViewInfo, loadMasterSchema, getTechnicalFieldName, getFieldDescription } from '../../utils/schemaLoader';
 import { fetchMappingsForProject, saveMappingsBatch, FieldMappingItem } from '../../services/mappingService';
-import { isProjectLocked, fetchProjectMasterLockStatuses } from '../../services/projectService';
-import { FieldMapping, MappingType, MasterType, SchemaField } from '../../types';
+import { isProjectLocked, fetchProjectMasterLockStatuses, fetchProjectEntries } from '../../services/projectService';
+import { fetchProjectRules } from '../../services/rulesService';
+import { Modal } from '../common/Modal';
+import { FieldMapping, FixedRuleRecord, MappingType, SchemaField } from '../../types';
 import { MAPPING_OPTIONS } from '../../utils/constants';
 import { viewIndex } from '../../lib/fieldOrder';
+import { BLANK_RULES, FieldState, buildViewState, isAutoKey, stateOf, validateView } from '../../lib/mappingRules';
 import { Toast } from '../common/Toast';
 import {
   Save, Eye, EyeOff, CheckCircle2, Loader2, Layers, Search, X, ArrowUpDown, ArrowUp, ArrowDown,
-  ChevronRight, Lock, AlertCircle, Undo2, KeyRound, ListFilter
+  ChevronRight, Lock, AlertCircle, Undo2, KeyRound, ListFilter, CopyPlus, Rows3
 } from 'lucide-react';
 
-type FieldState = { mappingType: MappingType; fixedValue: string; sourceField: string };
 type SortField = 'xml' | 'view_name' | 'field_name' | 'is_mandatory' | 'mapping_type' | 'fixed_value';
-
-const BLANK: FieldState = { mappingType: 'Blank (Default)', fixedValue: '', sourceField: '' };
-const BLANK_RULES: MappingType[] = ['Blank (Default)', 'Keep Blank'];
-
-// The XML engine copies the record key into these columns on every sheet, so they are never empty.
-const AUTO_KEY_NAMES = new Set(['product number', 'product', 'matnr', 'customer number', 'kunnr', 'supplier number', 'vendor code', 'lifnr']);
-const isAutoKey = (f: SchemaField) =>
-  AUTO_KEY_NAMES.has((f.description || '').trim().toLowerCase()) || AUTO_KEY_NAMES.has((f.field_name || '').trim().toLowerCase());
-const mandatoryNotAuto = (f: SchemaField) => f.is_mandatory && !isAutoKey(f);
 
 const RULE_STYLE: Record<string, string> = {
   'Based on User Input': 'bg-sky-50 text-sky-700 ring-sky-200',
@@ -35,53 +28,8 @@ const RULE_STYLE: Record<string, string> = {
   'Blank (Default)': 'bg-white text-slate-400 ring-slate-200'
 };
 
-/** Saved mappings of one view, keyed by technical name, saved name and description (same matching as before). */
-function buildViewState(mappings: FieldMapping[], view: string, viewFields: SchemaField[], master: MasterType) {
-  const [cleanView] = getLegacyViewInfo(view);
-  const state: Record<string, FieldState> = {};
-  // Exact technical-name rows are applied after legacy description rows, so they win.
-  const sorted = [...mappings].sort((a, b) => {
-    const techA = viewFields.some((f) => f.field_name.toLowerCase() === a.field_name.trim().toLowerCase());
-    const techB = viewFields.some((f) => f.field_name.toLowerCase() === b.field_name.trim().toLowerCase());
-    if (!techA && techB) return -1;
-    if (techA && !techB) return 1;
-    return 0;
-  });
-  sorted.forEach((m) => {
-    const [cleanM] = getLegacyViewInfo(m.view_name);
-    if ((m.view_name === view || cleanM === cleanView) && m.field_name) {
-      const entry: FieldState = {
-        mappingType: m.mapping_type,
-        fixedValue: m.fixed_value || '',
-        sourceField: m.source_field || (m.mapping_type === 'Based on User Input' ? m.fixed_value : '') || ''
-      };
-      const techKey = getTechnicalFieldName(m.field_name, master);
-      state[techKey] = entry;
-      state[m.field_name] = entry;
-      const sf = viewFields.find((f) => f.field_name === m.field_name || f.description === m.field_name || f.field_name === techKey);
-      if (sf?.description) state[sf.description] = entry;
-    }
-  });
-  return state;
-}
-
-const stateOf = (state: Record<string, FieldState>, f: SchemaField): FieldState =>
-  state[f.field_name] || (f.description ? state[f.description] : undefined) || BLANK;
-
-/** Errors block saving (Fixed Values without a value); warnings do not (mandatory fields left blank). */
-function validateView(fields: SchemaField[], state: Record<string, FieldState>) {
-  const errors: Record<string, string> = {};
-  const warnings: Record<string, string> = {};
-  fields.forEach((f) => {
-    const s = stateOf(state, f);
-    if (s.mappingType === 'Fixed Values' && !s.fixedValue.trim()) errors[f.field_name] = 'Enter the fixed value.';
-    else if (mandatoryNotAuto(f) && BLANK_RULES.includes(s.mappingType)) warnings[f.field_name] = 'Mandatory field is blank: SAP may reject the record.';
-  });
-  return { errors, warnings };
-}
-
 export const FieldMappingTab: React.FC = () => {
-  const { currentProject, selectedMaster, setUnsavedChanges, guard } = useProject();
+  const { currentProject, selectedMaster, setUnsavedChanges, guard, focus, setFocus } = useProject();
   const [isLocked, setIsLocked] = useState<boolean>(() => isProjectLocked(currentProject || '', selectedMaster));
 
   useEffect(() => {
@@ -120,6 +68,16 @@ export const FieldMappingTab: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkRule, setBulkRule] = useState<MappingType>('Based on User Input');
+  const [bulkValue, setBulkValue] = useState('');
+  const [rules, setRules] = useState<FixedRuleRecord[]>([]);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copyProjects, setCopyProjects] = useState<string[]>([]);
+  const [copyFrom, setCopyFrom] = useState('');
+  const [copyScope, setCopyScope] = useState<'view' | 'all'>('view');
+  const [copyMode, setCopyMode] = useState<'missing' | 'overwrite'>('missing');
+  const [copying, setCopying] = useState(false);
 
   const viewFields = useMemo(() => schema[selectedView] || [], [schema, selectedView]);
   const hasTypes = viewFields.some((f) => f.data_type || f.length);
@@ -150,11 +108,19 @@ export const FieldMappingTab: React.FC = () => {
     reload();
   }, [reload]);
 
+  useEffect(() => {
+    if (!currentProject) return;
+    fetchProjectRules(currentProject, selectedMaster).then(setRules).catch(() => setRules([]));
+  }, [currentProject, selectedMaster]);
+  const ruleCountFor = (f: SchemaField) =>
+    rules.filter((r) => String(r[f.field_name] ?? (f.description ? r[f.description] : '') ?? '').trim()).length;
+
   // The form shows the saved state of the open view until the user edits it.
   useEffect(() => {
     setFormState(buildViewState(savedMappings, selectedView, viewFields, selectedMaster));
     setDirtyFields(new Set());
     setShowErrors(false);
+    setPicked(new Set());
   }, [savedMappings, selectedView, viewFields, selectedMaster]);
 
   const masterSavedMappings = useMemo(() => {
@@ -201,6 +167,15 @@ export const FieldMappingTab: React.FC = () => {
     setSearchTerm(search);
     setOnlyIssues(false);
   };
+  // Opened from a link on another screen (e.g. the XML readiness check).
+  useEffect(() => {
+    if (!focus || loading) return;
+    const match = viewOptions.find((v) => v === focus.view);
+    if (match) openView(match, focus.field || '');
+    setFocus(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, loading, viewOptions]);
+
   const changeView = (v: string) => {
     if (v !== selectedView) guard(() => openView(v));
   };
@@ -216,6 +191,79 @@ export const FieldMappingTab: React.FC = () => {
     setDirtyFields(new Set());
     setShowErrors(false);
     setUnsavedChanges(null);
+  };
+
+  const applyBulk = () => {
+    const targets = viewFields.filter((f) => picked.has(f.field_name));
+    setFormState((prev) => {
+      const next = { ...prev };
+      targets.forEach((f) => {
+        const st: FieldState = { ...stateOf(prev, f), mappingType: bulkRule, ...(bulkRule === 'Fixed Values' ? { fixedValue: bulkValue } : {}) };
+        next[f.field_name] = st;
+        if (f.description) next[f.description] = st;
+      });
+      return next;
+    });
+    setDirtyFields((prev) => new Set([...prev, ...targets.map((f) => f.field_name)]));
+    setToast({ type: 'success', msg: `Set ${targets.length} field(s) to ${bulkRule}. Click Save view to keep it.` });
+    setPicked(new Set());
+  };
+  const togglePick = (name: string) => setPicked((p) => { const n = new Set(p); n.has(name) ? n.delete(name) : n.add(name); return n; });
+  const allShownPicked = activeFields.length > 0 && activeFields.every(({ f }) => picked.has(f.field_name));
+  const togglePickAll = () => setPicked(allShownPicked ? new Set() : new Set(activeFields.map(({ f }) => f.field_name)));
+
+  const openCopy = () => {
+    if (dirty) {
+      setToast({ type: 'error', msg: 'Save or discard your changes before copying from another project.' });
+      return;
+    }
+    fetchProjectEntries()
+      .then((entries) => {
+        const list = entries.filter((e) => e.project_name !== currentProject && e.masters.includes(selectedMaster)).map((e) => e.project_name);
+        setCopyProjects(list);
+        setCopyFrom(list[0] || '');
+        setCopyOpen(true);
+      })
+      .catch((err) => setToast({ type: 'error', msg: `Could not load projects: ${err?.message || err}` }));
+  };
+  const runCopy = async () => {
+    if (!currentProject || !copyFrom) return;
+    setCopying(true);
+    try {
+      const source = await fetchMappingsForProject(copyFrom, selectedMaster);
+      const views = copyScope === 'view' ? [selectedView] : viewOptions;
+      let saved = 0, viewsDone = 0;
+      const failed: string[] = [];
+      for (const v of views) {
+        const fields = schema[v] || [];
+        const src = buildViewState(source, v, fields, selectedMaster);
+        const dst = buildViewState(savedMappings, v, fields, selectedMaster);
+        const items: FieldMappingItem[] = fields
+          .filter((f) => {
+            const s = stateOf(src, f);
+            if (s.mappingType === 'Blank (Default)') return false;
+            if (s.mappingType === 'Fixed Values' && !s.fixedValue.trim()) return false;
+            return copyMode === 'overwrite' || stateOf(dst, f).mappingType === 'Blank (Default)';
+          })
+          .map((f) => {
+            const s = stateOf(src, f);
+            return { fieldName: f.field_name, fieldDescription: f.description, mappingType: s.mappingType, sourceField: s.sourceField, fixedValue: s.fixedValue, isMandatory: f.is_mandatory };
+          });
+        if (!items.length) continue;
+        const res = await saveMappingsBatch(currentProject, v, items, selectedMaster);
+        if (res.count > 0) { saved += res.count; viewsDone++; }
+        else if (res.error) failed.push(`${v}: ${res.error}`);
+      }
+      setCopyOpen(false);
+      await reload();
+      setToast(failed.length
+        ? { type: 'error', msg: `Copied ${saved} field(s) in ${viewsDone} view(s); failed: ${failed.join('; ')}` }
+        : { type: 'success', msg: saved ? `Copied ${saved} field mapping(s) from ${copyFrom} into ${viewsDone} view(s).` : `Nothing to copy: ${copyFrom} has no mappings that are missing here.` });
+    } catch (err: any) {
+      setToast({ type: 'error', msg: `Copy failed: ${err?.message || err}` });
+    } finally {
+      setCopying(false);
+    }
   };
 
   const handleSave = async () => {
@@ -347,6 +395,9 @@ export const FieldMappingTab: React.FC = () => {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {dirty && <span className="chip bg-amber-50 text-amber-700 ring-1 ring-amber-200">{dirtyFields.size} unsaved change{dirtyFields.size > 1 ? 's' : ''}</span>}
+          <button onClick={openCopy} disabled={isLocked} className="btn-secondary" title="Copy field mappings from another project">
+            <CopyPlus className="w-4 h-4" /> Copy from project
+          </button>
           <button onClick={() => setShowSaved((v) => !v)} className="btn-secondary">
             {showSaved ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />} {showSaved ? 'Hide saved mappings' : 'All saved mappings'}
           </button>
@@ -501,11 +552,27 @@ export const FieldMappingTab: React.FC = () => {
             </div>
           )}
 
+          {picked.size > 0 && (
+            <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-brand-50 border-b border-brand-100 text-xs animate-fade-in">
+              <Rows3 className="w-4 h-4 text-brand-600" />
+              <span className="font-semibold text-brand-900">{picked.size} field(s) selected · set rule to</span>
+              <select value={bulkRule} onChange={(e) => setBulkRule(e.target.value as MappingType)} className="input py-1 w-auto text-xs">
+                {MAPPING_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+              {bulkRule === 'Fixed Values' && (
+                <input value={bulkValue} onChange={(e) => setBulkValue(e.target.value)} placeholder="Value" maxLength={255} className="input py-1 w-40 text-xs font-mono" />
+              )}
+              <button onClick={applyBulk} disabled={isLocked || (bulkRule === 'Fixed Values' && !bulkValue.trim())} className="btn-primary py-1">Apply</button>
+              <button onClick={() => setPicked(new Set())} className="btn-ghost py-1">Clear selection</button>
+            </div>
+          )}
+
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-xs">
               <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th className="pl-4 pr-2 py-2.5 w-10" title="Column position in the XML sheet">#</th>
+                  <th className="pl-4 pr-1 py-2.5 w-8"><input type="checkbox" checked={allShownPicked} onChange={togglePickAll} disabled={isLocked} aria-label="Select all fields shown" /></th>
+                  <th className="px-2 py-2.5 w-10" title="Column position in the XML sheet">#</th>
                   <th className="px-3 py-2.5">SAP field</th>
                   {hasTypes && <th className="px-3 py-2.5 w-24">Type</th>}
                   <th className="px-3 py-2.5 w-32">Required</th>
@@ -515,10 +582,10 @@ export const FieldMappingTab: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
-                  <tr><td colSpan={hasTypes ? 6 : 5} className="py-12 text-center text-slate-500"><Loader2 className="w-5 h-5 animate-spin mx-auto text-brand-600 mb-2" />Loading fields…</td></tr>
+                  <tr><td colSpan={hasTypes ? 7 : 6} className="py-12 text-center text-slate-500"><Loader2 className="w-5 h-5 animate-spin mx-auto text-brand-600 mb-2" />Loading fields…</td></tr>
                 ) : activeFields.length === 0 ? (
                   <tr>
-                    <td colSpan={hasTypes ? 6 : 5} className="py-12 text-center">
+                    <td colSpan={hasTypes ? 7 : 6} className="py-12 text-center">
                       <p className="text-xs text-slate-500">No fields match these filters.</p>
                       <button onClick={() => { setSearchTerm(''); setFilterMandatory(false); setOnlyIssues(false); }} className="mt-1 text-xs font-semibold text-brand-600 hover:underline">Clear filters</button>
                     </td>
@@ -533,7 +600,10 @@ export const FieldMappingTab: React.FC = () => {
                     const warn = warnings[field.field_name];
                     return (
                       <tr key={field.field_name} className={`transition-colors ${showErr ? 'bg-rose-50/60' : isDirty ? 'bg-sky-50/50' : 'hover:bg-slate-50/70'}`}>
-                        <td className={`pl-4 pr-2 py-2.5 tabular-nums text-slate-400 border-l-2 ${showErr ? 'border-rose-500' : warn ? 'border-amber-400' : isDirty ? 'border-sky-400' : 'border-transparent'}`}>{pos}</td>
+                        <td className={`pl-4 pr-1 py-2.5 border-l-2 ${showErr ? 'border-rose-500' : warn ? 'border-amber-400' : isDirty ? 'border-sky-400' : 'border-transparent'}`}>
+                          <input type="checkbox" checked={picked.has(field.field_name)} onChange={() => togglePick(field.field_name)} disabled={isLocked} aria-label={`Select ${field.field_name}`} />
+                        </td>
+                        <td className="px-2 py-2.5 tabular-nums text-slate-400">{pos}</td>
                         <td className="px-3 py-2.5">
                           <div className="font-semibold text-slate-900">{field.description || field.field_name}</div>
                           <div className="font-mono text-[11px] text-slate-400">{field.field_name}</div>
@@ -570,15 +640,22 @@ export const FieldMappingTab: React.FC = () => {
                               className={`input py-1.5 text-xs font-mono ${showErr ? 'border-rose-400 ring-2 ring-rose-100' : ''}`}
                             />
                           ) : s.mappingType === 'Based on User Input' ? (
-                            <input
-                              value={s.sourceField}
-                              onChange={(e) => handleFieldChange(field, 'sourceField', e.target.value)}
-                              placeholder="Source column"
-                              disabled={isLocked}
-                              className="input py-1.5 text-xs font-mono"
-                            />
+                            <>
+                              <input
+                                value={s.sourceField}
+                                onChange={(e) => handleFieldChange(field, 'sourceField', e.target.value)}
+                                placeholder="Source column"
+                                disabled={isLocked}
+                                className="input py-1.5 text-xs font-mono"
+                              />
+                              <p className="mt-1 text-[11px] text-slate-500">Template column: <span className="font-semibold text-slate-700">{getFieldDescription(field.field_name, selectedMaster)}</span></p>
+                            </>
                           ) : s.mappingType === 'Based on Fixed Rules' ? (
-                            <span className="text-[11px] text-slate-500">Value comes from the Fixed Rules tab</span>
+                            ruleCountFor(field) ? (
+                              <span className="text-[11px] text-emerald-700">Filled by {ruleCountFor(field).toLocaleString()} rule(s) in Fixed Rules</span>
+                            ) : (
+                              <span className="text-[11px] text-amber-700">No rule gives this field a value yet · add it in Fixed Rules</span>
+                            )
                           ) : (
                             <span className="text-[11px] text-slate-400">{autoKey ? 'Filled with the record key' : 'Left empty in the XML'}</span>
                           )}
@@ -594,6 +671,54 @@ export const FieldMappingTab: React.FC = () => {
           </div>
         </section>
       </div>
+
+      {dirty && (
+        <div className="sticky bottom-4 z-20 flex justify-center pointer-events-none">
+          <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900 text-white px-4 py-2.5 shadow-2xl">
+            <span className="text-xs">{dirtyFields.size} unsaved change(s) in <b>{selectedView}</b>{errorCount ? ` · ${errorCount} to fix` : ''}</span>
+            <button onClick={discard} className="btn-ghost text-slate-200 hover:bg-white/10 py-1" disabled={saving}><Undo2 className="w-4 h-4" /> Discard</button>
+            <button onClick={handleSave} disabled={saving || isLocked} className="btn-primary py-1">
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save view
+            </button>
+          </div>
+        </div>
+      )}
+
+      <Modal open={copyOpen} onClose={() => !copying && setCopyOpen(false)} title="Copy field mappings from another project"
+        footer={<>
+          <button className="btn-ghost" onClick={() => setCopyOpen(false)} disabled={copying}>Cancel</button>
+          <button className="btn-primary" onClick={runCopy} disabled={copying || !copyFrom}>
+            {copying ? <Loader2 className="w-4 h-4 animate-spin" /> : <CopyPlus className="w-4 h-4" />} Copy and save
+          </button>
+        </>}>
+        {copyProjects.length === 0 ? (
+          <p className="text-sm text-slate-600">No other project with {selectedMaster} is available to you.</p>
+        ) : (
+          <div className="space-y-4 text-sm">
+            <div>
+              <label className="label">Copy from</label>
+              <select className="input" value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
+                {copyProjects.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label">Views</label>
+              <div className="flex gap-4 text-xs">
+                <label className="flex items-center gap-1.5"><input type="radio" checked={copyScope === 'view'} onChange={() => setCopyScope('view')} /> Only {selectedView}</label>
+                <label className="flex items-center gap-1.5"><input type="radio" checked={copyScope === 'all'} onChange={() => setCopyScope('all')} /> All {viewOptions.length} views</label>
+              </div>
+            </div>
+            <div>
+              <label className="label">Fields already set in {currentProject}</label>
+              <div className="flex flex-col gap-1.5 text-xs">
+                <label className="flex items-center gap-1.5"><input type="radio" checked={copyMode === 'missing'} onChange={() => setCopyMode('missing')} /> Keep them (copy only fields not set here)</label>
+                <label className="flex items-center gap-1.5"><input type="radio" checked={copyMode === 'overwrite'} onChange={() => setCopyMode('overwrite')} /> Overwrite them with the other project's mapping</label>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-500">Copied mappings are saved straight away. Fixed rules are not copied.</p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

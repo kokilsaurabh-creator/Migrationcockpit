@@ -92,6 +92,38 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
 - Uploads read both the new grouped template and older templates with the column names in row 1.
 - The template is built with ExcelJS, loaded only when a template is downloaded.
 
+## 3c. Second round of preview improvements
+
+**Field selection**
+- Tick several fields and set them all to one rule (with a value for Fixed Values).
+- "Copy from project": copy field mappings from another project, for one view or all views, keeping or overwriting
+  fields already set. Saved straight away; fixed rules are not copied.
+- "Based on Fixed Rules" fields show how many rules give them a value (or that none does yet); "Based on User Input"
+  fields show the template column they become.
+- A save bar stays pinned at the bottom while there are unsaved changes.
+
+**Fixed Rules**
+- Unsaved changes are guarded like field mapping (save or discard before leaving), with a Discard button.
+- Uploading an Excel file asks whether to replace all rules or add to the existing ones, and shows how many rules are
+  new, changed, unchanged or removed. Nothing is saved until "Save rules".
+- Checks before saving: empty rows, duplicate rows, rows with the same conditions but different values, rows that set no
+  value. Each can be filtered; empty and duplicate rows can be removed in one click; saving with problems asks first.
+- Columns grouped as "Conditions" and "Values set" (with technical names); filters fold into a Filters button with
+  removable chips; columns follow XML order.
+- Faster editing: duplicate rows, select rows to duplicate or delete, "Set value…" on selected or filtered rows, and
+  pasting a block copied from Excel into any cell (adds rows when needed).
+- Download in the same style as the upload template (bands, frozen headers and condition columns, text cells, notes).
+  Uploads read both this and the older layout.
+- "Delete all" asks you to type the project name; rules can be restored from History.
+
+**XML Generation**
+- Setup check at the top: mandatory fields left blank, Fixed Values without a value, and Fixed Rules fields that no rule
+  fills, each linking to the field. It does not stop generation.
+- After upload, the file's columns are compared with the template: missing columns and unrecognised columns are listed.
+- The SAP duplicate check is its own optional step with its result shown.
+- After generation: rows per SAP view, what changed during the checks (corrections, removed rows, allowed warnings,
+  duplicates left out), and a downloadable run report (Excel).
+
 ## 4. New features
 
 - **History tab** in each workspace: the last 20 generated XML files can be downloaded again, and the last 10 versions of

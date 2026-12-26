@@ -26,6 +26,9 @@ interface ProjectContextType {
   setUnsavedChanges: (description: string | null) => void;
   /** Runs `action` now, or asks the user first when there are unsaved edits. */
   guard: (action: () => void) => void;
+  /** Set by a link on another screen: the Field Mapping tab opens this view and searches for the field. */
+  focus: { view: string; field?: string } | null;
+  setFocus: (f: { view: string; field?: string } | null) => void;
 }
 
 const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
@@ -49,6 +52,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const [unsavedChanges, setUnsavedChanges] = useState<string | null>(null);
+  const [focus, setFocus] = useState<{ view: string; field?: string } | null>(null);
   const pending = useRef<(() => void) | null>(null);
   const [asking, setAsking] = useState(false);
   const unsavedRef = useRef<string | null>(null);
@@ -82,6 +86,8 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const value: ProjectContextType = {
     unsavedChanges,
     setUnsavedChanges,
+    focus,
+    setFocus,
     guard,
     currentProject,
     selectedMaster,
