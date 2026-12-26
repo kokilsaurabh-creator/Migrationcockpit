@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import gzip
 import logging
+from datetime import datetime, timezone
 import re
 from functools import lru_cache
 from typing import Annotated, Any, Literal
@@ -361,6 +362,19 @@ def check_duplicates(project: str, master: Master, body: DuplicatesIn, user: Acc
         raise HTTPException(409, str(e))
 
 
+class CodesIn(BaseModel):
+    codes: dict[Literal["plant", "company_code", "sales_org", "purchasing_org"], list[str]]
+
+
+@ws.post("/sap-codes")
+def check_sap_codes(project: str, master: Master, body: CodesIn, user: Access, repo: Repo,
+                    sap_secret: Annotated[str, Depends(get_sap_secret)]):
+    try:
+        return sap.check_codes(repo.get_sap_config(project), sap_secret, master, body.codes)
+    except sap.SapNotConfigured as e:
+        raise HTTPException(409, str(e))
+
+
 class RunIn(BaseModel):
     filename: str = Field(max_length=300)
     source_records: int
@@ -672,7 +686,19 @@ def admin_sap_test(body: TestConnIn, a: Admin, repo: Repo, sap_secret: Annotated
     base = body.base_url or (stored or {}).get("base_url") or ""
     user = body.comm_user or (stored or {}).get(f"{key}_comm_user") or ""
     pan = body.custom_pan_endpoint or (stored or {}).get("custom_pan_endpoint")
-    return sap.test_connection(base, user, password, body.service_type, pan)
+    result = sap.test_connection(base, user, password, body.service_type, pan)
+    # Remember the last result per service, but only when the test used the saved settings.
+    same_as_saved = stored and not body.password and base.rstrip("/") == (stored.get("base_url") or "").rstrip("/") \
+        and user == (stored.get(f"{key}_comm_user") or "") and (body.service_type != "PAN" or pan == stored.get("custom_pan_endpoint"))
+    if same_as_saved:
+        tests = dict(stored.get("last_tests") or {})
+        tests[body.service_type] = {"success": result["success"], "message": result["message"],
+                                    "at": datetime.now(timezone.utc).isoformat(), "by": a["username"]}
+        try:
+            repo.save_sap_config({"project_name": stored["project_name"], "last_tests": tests})
+        except Exception as e:  # column missing before migration 003: the test result still returns
+            log.warning("Could not store SAP test result: %s", e)
+    return result
 
 
 @admin.get("/audit")

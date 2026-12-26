@@ -80,6 +80,7 @@ export const SAPTenantAdmin: React.FC = () => {
     }
   };
 
+  const [lastTests, setLastTests] = useState<SAPProjectConfig['last_tests']>({});
   const selectAndPopulateProject = (name: string, configs: SAPProjectConfig[]) => {
     setSelectedProjectName(name);
     setProjectName(name);
@@ -93,6 +94,7 @@ export const SAPTenantAdmin: React.FC = () => {
         (c.project_id && c.project_id.trim().toLowerCase() === normName) ||
         (c.project_id && c.project_id.trim().toLowerCase() === normId)
     );
+    setLastTests(matching?.last_tests || {});
 
     if (matching) {
       setProjectId(matching.project_id);
@@ -179,6 +181,7 @@ export const SAPTenantAdmin: React.FC = () => {
       setBpTestStatus({ testing: true });
       const res = await testSAPConnection({
         project_id: projectId,
+        project_name: selectedProjectName,
         service_type: 'BP',
         base_url: baseUrl,
         comm_user: bpCommUser,
@@ -189,6 +192,7 @@ export const SAPTenantAdmin: React.FC = () => {
       setMaterialTestStatus({ testing: true });
       const res = await testSAPConnection({
         project_id: projectId,
+        project_name: selectedProjectName,
         service_type: 'MATERIAL',
         base_url: baseUrl,
         comm_user: materialCommUser,
@@ -199,6 +203,7 @@ export const SAPTenantAdmin: React.FC = () => {
       setPanTestStatus({ testing: true });
       const res = await testSAPConnection({
         project_id: projectId,
+        project_name: selectedProjectName,
         service_type: 'PAN',
         base_url: baseUrl,
         comm_user: panCommUser,
@@ -207,6 +212,7 @@ export const SAPTenantAdmin: React.FC = () => {
       });
       setPanTestStatus({ testing: false, result: { success: res.success, msg: res.message } });
     }
+    fetchSAPProjects().then((c) => { setSapConfigs(c); setLastTests(c.find((x) => x.project_name === selectedProjectName)?.last_tests || {}); }).catch(() => {});
   };
 
   if (loading) {
@@ -337,6 +343,7 @@ export const SAPTenantAdmin: React.FC = () => {
             </div>
           </div>
 
+          {!bpTestStatus.result && <LastTest t={lastTests?.['BP']} />}
           {bpTestStatus.result && (
             <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center space-x-2 ${
               bpTestStatus.result.success ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-rose-50 text-rose-800 border-rose-300'
@@ -399,6 +406,7 @@ export const SAPTenantAdmin: React.FC = () => {
             </div>
           </div>
 
+          {!materialTestStatus.result && <LastTest t={lastTests?.['MATERIAL']} />}
           {materialTestStatus.result && (
             <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center space-x-2 ${
               materialTestStatus.result.success ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-rose-50 text-rose-800 border-rose-300'
@@ -474,6 +482,7 @@ export const SAPTenantAdmin: React.FC = () => {
             </div>
           </div>
 
+          {!panTestStatus.result && <LastTest t={lastTests?.['PAN']} />}
           {panTestStatus.result && (
             <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center space-x-2 ${
               panTestStatus.result.success ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-rose-50 text-rose-800 border-rose-300'
@@ -508,3 +517,12 @@ export const SAPTenantAdmin: React.FC = () => {
     </div>
   );
 };
+
+function LastTest({ t }: { t?: { success: boolean; message: string; at: string; by: string } }) {
+  if (!t) return <p className="mt-2 text-xs text-slate-500">Not tested yet with the saved settings.</p>;
+  return (
+    <p className={`mt-2 text-xs ${t.success ? 'text-emerald-700' : 'text-rose-700'}`} title={t.message}>
+      Last test: {t.success ? 'connected' : 'failed'} · {new Date(t.at).toLocaleString()} · by {t.by}
+    </p>
+  );
+}

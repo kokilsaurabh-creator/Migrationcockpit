@@ -83,6 +83,7 @@ export interface SAPProjectConfig {
   custom_pan_endpoint?: string | null;
   pan_comm_user?: string | null;
   pan_password_masked?: string | null;
+  last_tests?: Record<string, { success: boolean; message: string; at: string; by: string }>;
 }
 
 export interface ProjectConfigCreatePayload {

@@ -1,4 +1,6 @@
 // frontend/src/utils/textWrapper.ts
+import { MasterType } from '../types';
+import { getTechnicalFieldName } from './schemaLoader';
 /**
  * Smart Text-Wrapping Utility for SAP Master Data Migration (TypeScript / React).
  * Enforces word boundaries and character length constraints for Name and Street fields.
@@ -153,51 +155,89 @@ export function splitStreet(streetText: string | null | undefined): Record<strin
   }) as Record<string, string>;
 }
 
+
+// Lines are found by their column names (descriptions), which are the same in Customer and Vendor even where the
+// technical names differ (Customer "Street 2" = STREET_2, Vendor "Street 2" = STR_SUPPL1).
+const NAME_LINES: { col: string; limit: number }[] = [
+  { col: 'Name', limit: 40 }, { col: 'Name 2', limit: 40 }, { col: 'Name 3', limit: 40 }, { col: 'Name 4', limit: 40 }
+];
+const STREET_LINES: { col: string; limit: number }[] = [
+  { col: 'Street', limit: 60 }, { col: 'Street 2', limit: 40 }, { col: 'Street 3', limit: 40 }, { col: 'Street 4', limit: 40 }, { col: 'Street 5', limit: 40 }
+];
+// Older source files and rows keyed by technical name only.
+const NAME_ALIASES = ['NAME', 'NAME1', 'NAME_FIRST', 'NAME_ORG1', 'Name 1', 'Name1', 'Customer Name', 'Supplier Name', 'Vendor Name'];
+const STREET_ALIASES = ['STREET', 'STREET1', 'STRAS', 'Street 1', 'Street1', 'Address', 'Address 1', 'Address1', 'Full Address'];
+
+export interface WrapOverflow { field: 'Name' | 'Street'; text: string; lost: string }
+
+function techKey(col: string, master?: MasterType): string | undefined {
+  if (!master) return undefined;
+  const t = getTechnicalFieldName(col, master);
+  return t && t !== col ? t : undefined;
+}
+
 /**
- * Automatically applies smart text wrapping on record objects (for Name and Street fields).
+ * Splits a long Name or Street at word boundaries into the following lines. Lines that already hold a value are
+ * kept and skipped; the overflow goes to the next empty lines. Text that fits nowhere is reported, not hidden.
  */
-export function applySmartTextWrappingToRecord(record: Record<string, string>): Record<string, string> {
+function wrapGroup(
+  record: Record<string, string>,
+  lines: { col: string; limit: number }[],
+  aliases: string[],
+  field: 'Name' | 'Street',
+  master: MasterType | undefined,
+  overflows: WrapOverflow[]
+) {
+  const keysFor = (col: string) => [col, techKey(col, master)].filter(Boolean) as string[];
+  const valueOf = (col: string) => {
+    for (const k of keysFor(col)) if (String(record[k] ?? '').trim()) return String(record[k]).trim();
+    return '';
+  };
+  let firstKeys = keysFor(lines[0].col);
+  let text = valueOf(lines[0].col);
+  if (!text) {
+    const alias = aliases.find((k) => String(record[k] ?? '').trim());
+    if (!alias) return;
+    text = String(record[alias]).trim();
+    firstKeys = [alias];
+  }
+  if (text.length <= lines[0].limit) return;
+
+  // First line plus the following lines that are still empty.
+  const targets = [{ keys: firstKeys, limit: lines[0].limit }, ...lines.slice(1).filter((l) => !valueOf(l.col)).map((l) => ({ keys: keysFor(l.col), limit: l.limit }))];
+  const parts = splitTextByWordBoundary(text, targets.map((t) => t.limit)) as string[];
+  targets.forEach((t, i) => {
+    if (i > 0 && !parts[i]) return;
+    t.keys.forEach((k) => (record[k] = parts[i] || ''));
+  });
+  const used = parts.join(' ').replace(/\s+/g, ' ').trim();
+  const full = text.replace(/\s+/g, ' ').trim();
+  if (used.length < full.length) overflows.push({ field, text: full, lost: full.slice(used.length).trim() || full.slice(-20) });
+}
+
+/** Name and Street wrapping for one row. Pass the master so technical column names are filled too. */
+export function applySmartTextWrappingToRecord(
+  record: Record<string, string>,
+  master?: MasterType,
+  overflows: WrapOverflow[] = []
+): Record<string, string> {
+  if (master === 'Material Master') return { ...record };
   const updated = { ...record };
-
-  // 1. Identify Name field candidates
-  const nameKeys = ['NAME', 'NAME1', 'NAME_FIRST', 'NAME_ORG1', 'Name', 'Name 1', 'Name1', 'Customer Name', 'Supplier Name', 'Vendor Name'];
-  const name2Keys = ['NAME2', 'NAME_LAST', 'NAME_ORG2', 'Name 2', 'Name2'];
-
-  const foundNameKey = nameKeys.find((k) => updated[k] && updated[k].trim().length > 0);
-  if (foundNameKey) {
-    const rawName = updated[foundNameKey];
-    const nameDict = splitName(rawName);
-    updated[foundNameKey] = nameDict.Name1;
-
-    const foundName2Key = name2Keys.find((k) => k in updated) || 'NAME2';
-    if (nameDict.Name2) {
-      updated[foundName2Key] = nameDict.Name2;
-    }
-  }
-
-  // 2. Identify Street / Address field candidates
-  const street1Keys = ['STREET', 'STREET1', 'STR_SUPPL1', 'Street', 'Street 1', 'Street1', 'Address', 'Address 1', 'Address1', 'Full Address'];
-  const street2Keys = ['STREET2', 'STR_SUPPL2', 'Street 2', 'Street2', 'Address 2', 'Address2'];
-  const street3Keys = ['STREET3', 'STR_SUPPL3', 'Street 3', 'Street3', 'Address 3', 'Address3'];
-  const street4Keys = ['STREET4', 'Street 4', 'Street4', 'Address 4', 'Address4'];
-  const street5Keys = ['STREET5', 'Street 5', 'Street5', 'Address 5', 'Address5'];
-
-  const foundStreetKey = street1Keys.find((k) => updated[k] && updated[k].trim().length > 0);
-  if (foundStreetKey) {
-    const rawStreet = updated[foundStreetKey];
-    const streetDict = splitStreet(rawStreet);
-    updated[foundStreetKey] = streetDict.Street1;
-
-    const key2 = street2Keys.find((k) => k in updated) || 'STREET2';
-    const key3 = street3Keys.find((k) => k in updated) || 'STREET3';
-    const key4 = street4Keys.find((k) => k in updated) || 'STREET4';
-    const key5 = street5Keys.find((k) => k in updated) || 'STREET5';
-
-    if (streetDict.Street2 && updated[key2] !== undefined) updated[key2] = streetDict.Street2;
-    if (streetDict.Street3 && updated[key3] !== undefined) updated[key3] = streetDict.Street3;
-    if (streetDict.Street4 && updated[key4] !== undefined) updated[key4] = streetDict.Street4;
-    if (streetDict.Street5 && updated[key5] !== undefined) updated[key5] = streetDict.Street5;
-  }
-
+  wrapGroup(updated, NAME_LINES, NAME_ALIASES, 'Name', master, overflows);
+  wrapGroup(updated, STREET_LINES, STREET_ALIASES, 'Street', master, overflows);
   return updated;
+}
+
+/** Source rows whose Name or Street will not fit in all the lines available (for a warning before generation). */
+export function findWrapOverflows(records: Record<string, any>[], master: MasterType): { row: number; overflow: WrapOverflow }[] {
+  const out: { row: number; overflow: WrapOverflow }[] = [];
+  if (master === 'Material Master') return out;
+  records.forEach((r, i) => {
+    const list: WrapOverflow[] = [];
+    const strRec: Record<string, string> = {};
+    Object.keys(r).forEach((k) => (strRec[k] = String(r[k] ?? '')));
+    applySmartTextWrappingToRecord(strRec, master, list);
+    list.forEach((o) => out.push({ row: i + 1, overflow: o }));
+  });
+  return out;
 }

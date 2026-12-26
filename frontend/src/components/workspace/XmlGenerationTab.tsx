@@ -10,12 +10,14 @@ import {
 import { useProject } from '../../context/ProjectContext';
 import { loadMasterSchema, getFieldDescription, getTechnicalFieldName, isKeyInMaster } from '../../utils/schemaLoader';
 import { mappingHealth } from '../../lib/mappingRules';
+import { findInFileDuplicates } from '../../lib/inFileChecks';
+import { findWrapOverflows } from '../../utils/textWrapper';
 import { buildTemplateColumns, detectHeaderRow, downloadTemplateWorkbook } from '../../lib/templateWorkbook';
 import { fetchMappingsForProject } from '../../services/mappingService';
 import { fetchProjectRules } from '../../services/rulesService';
 import { fetchPlantSLocMappings } from '../../services/plantStorageLocationService';
 import { generateXmlPayload, expandRawRecords, validateXmlPayload } from '../../services/xmlGeneratorService';
-import { checkDuplicatesBatch } from '../../services/duplicateCheckService';
+import { checkDuplicatesBatch, checkSapCodes, CodeCheckResult, CodeKind } from '../../services/duplicateCheckService';
 import { validateDataSanity } from '../../services/dataSanityService';
 import { MASTER_CONFIGS } from '../../utils/constants';
 import { FieldMapping, FixedRuleRecord, DuplicateCheckResult, GenerationException, DataSanityException } from '../../types';
@@ -130,6 +132,8 @@ export const XmlGenerationTab: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [executing, setExecuting] = useState<boolean>(false);
   const [duplicateChecking, setDuplicateChecking] = useState<boolean>(false);
+  const [codeChecking, setCodeChecking] = useState(false);
+  const [codeResult, setCodeResult] = useState<CodeCheckResult | null>(null);
   const [dupProgress, setDupProgress] = useState<{ done: number; total: number } | null>(null);
   const [duplicateResult, setDuplicateResult] = useState<DuplicateCheckResult | null>(null);
   const [showDuplicateModal, setShowDuplicateModal] = useState<boolean>(false);
@@ -380,6 +384,38 @@ export const XmlGenerationTab: React.FC = () => {
     };
   }, [fileHeaders, templateColumns, schema]);
 
+  // Organisational codes in the file that SAP can be asked about.
+  const fileCodes = useMemo(() => {
+    const cols: Record<CodeKind, string[]> = {
+      plant: ['Plant', 'WERKS'], company_code: ['Company Code', 'BUKRS'],
+      sales_org: ['Sales Organization', 'VKORG'], purchasing_org: ['Purchasing Organization', 'EKORG']
+    };
+    const out: Partial<Record<CodeKind, string[]>> = {};
+    (Object.keys(cols) as CodeKind[]).forEach((k) => {
+      const vals = new Set<string>();
+      uploadedRecords.forEach((r) => cols[k].forEach((c) => { const v = String(r[c] ?? '').trim(); if (v) vals.add(v); }));
+      if (vals.size) out[k] = Array.from(vals);
+    });
+    return out;
+  }, [uploadedRecords]);
+  useEffect(() => setCodeResult(null), [uploadedRecords]);
+
+  const handleCheckCodes = async () => {
+    setCodeChecking(true);
+    try {
+      setCodeResult(await checkSapCodes(currentProject!, selectedMaster, fileCodes));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) setSapNotice(err.message);
+      else setToast({ type: 'error', msg: `Code check failed: ${errorMessage(err)}` });
+    } finally {
+      setCodeChecking(false);
+    }
+  };
+  const CODE_LABEL: Record<CodeKind, string> = { plant: 'Plants', company_code: 'Company codes', sales_org: 'Sales organisations', purchasing_org: 'Purchasing organisations' };
+
+  const inFileDupes = useMemo(() => findInFileDuplicates(uploadedRecords, selectedMaster), [uploadedRecords, selectedMaster]);
+  const wrapOverflows = useMemo(() => findWrapOverflows(uploadedRecords, selectedMaster), [uploadedRecords, selectedMaster]);
+
   const downloadReport = () => {
     const wb = XLSX.utils.book_new();
     const summary = [
@@ -553,6 +589,32 @@ export const XmlGenerationTab: React.FC = () => {
             ) : columnCheck ? (
               <p className="flex items-center gap-2 text-xs text-emerald-700"><CheckCircle2 className="w-4 h-4" /> All {templateColumns.length} template columns found.</p>
             ) : null}
+            {inFileDupes.length > 0 && (
+              <details className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
+                <summary className="cursor-pointer font-semibold flex items-center gap-2">
+                  <AlertTriangle className="inline w-4 h-4 text-amber-600" /> {inFileDupes.length} possible duplicate group(s) inside this file
+                </summary>
+                <ul className="mt-2 space-y-1 max-h-48 overflow-y-auto">
+                  {inFileDupes.slice(0, 50).map((g, i) => (
+                    <li key={i}><span className="font-semibold">{g.kind}</span>{g.kind !== 'Identical rows' && <> · <span className="font-mono">{g.value}</span></>} · rows {g.rows.join(', ')}</li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-[11px] text-amber-800/80">Row numbers count data rows from 1. These do not stop generation.</p>
+              </details>
+            )}
+            {wrapOverflows.length > 0 && (
+              <details className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
+                <summary className="cursor-pointer font-semibold flex items-center gap-2">
+                  <AlertTriangle className="inline w-4 h-4 text-amber-600" /> {wrapOverflows.length} Name/Street value(s) too long for all the lines available
+                </summary>
+                <ul className="mt-2 space-y-1 max-h-48 overflow-y-auto">
+                  {wrapOverflows.slice(0, 50).map((o, i) => (
+                    <li key={i}>Row {o.row} · {o.overflow.field}: text cut off: <span className="font-mono">"{o.overflow.lost}"</span></li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-[11px] text-amber-800/80">Long names continue in Name 2–4 (40 each), long streets in Street 2–5 (Street 60, others 40). Lines you already filled are kept. Shorten these values or free a line.</p>
+              </details>
+            )}
             <DataGrid data={uploadedRecords} columns={gridColumns} pageSize={10} />
           </div>
         ) : (
@@ -565,15 +627,23 @@ export const XmlGenerationTab: React.FC = () => {
         )}
       </Step>
 
-      <Step n={3} title="Check for duplicates in SAP (optional)" done={!!duplicateResult}
+      <Step n={3} title="Check against SAP (optional)" done={!!duplicateResult}
         desc={uploadedRecords.length
-          ? 'Looks up each record in the SAP system set up for this project and flags records that already exist.'
+          ? 'Looks up each record in the SAP system set up for this project and flags records that already exist. You can also check that the plants and organisations in the file exist in SAP.'
           : 'Available after you upload the source data.'}
         actions={
+          <>
+          {Object.keys(fileCodes).length > 0 && (
+            <button onClick={handleCheckCodes} disabled={codeChecking} className="btn-secondary">
+              {codeChecking ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-blue-600" />}
+              {codeResult ? 'Check codes again' : 'Check codes in SAP'}
+            </button>
+          )}
           <button onClick={handleCheckDuplicates} disabled={duplicateChecking || uploadedRecords.length === 0} className="btn-secondary">
             {duplicateChecking ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldAlert className="w-4 h-4 text-amber-600" />}
             {duplicateChecking && dupProgress ? `Checking ${dupProgress.done}/${dupProgress.total}` : duplicateResult ? 'Check again' : 'Check SAP duplicates'}
           </button>
+          </>
         }
       >
         {sapNotice ? (
@@ -592,6 +662,21 @@ export const XmlGenerationTab: React.FC = () => {
             {duplicateResult.has_duplicates && <button className="font-semibold underline" onClick={() => setShowDuplicateModal(true)}>Review</button>}
           </div>
         ) : null}
+        {codeResult && (
+          <ul className="mt-2 space-y-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+            {(Object.keys(codeResult) as CodeKind[]).map((k) => {
+              const r = codeResult[k]!;
+              return (
+                <li key={k} className={!r.checked ? 'text-slate-500' : r.missing.length ? 'text-rose-700' : 'text-emerald-700'}>
+                  <span className="font-semibold">{CODE_LABEL[k]}:</span>{' '}
+                  {!r.checked ? `not checked. ${r.error}` : r.missing.length
+                    ? <>not found in SAP: <span className="font-mono">{r.missing.join(', ')}</span></>
+                    : `all ${r.count} found in SAP`}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Step>
 
       <Step n={4} title="Validate and generate XML" done={!!generatedXml}

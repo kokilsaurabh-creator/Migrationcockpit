@@ -301,3 +301,40 @@ def test_body_limit(client, monkeypatch):
     monkeypatch.setattr(main, "settings", main.settings.__class__(max_body_mb=0.001))
     r = client.put("/api/ws/PROJ_A/Material Master/rules", headers=admin, json={"rules": [{"Plant": "x" * 5000}]})
     assert r.status_code == 413
+
+
+def test_sap_code_check_and_last_test(client, repo, monkeypatch):
+    admin = login(client, "admin", "Adm1n-Test-Only")
+    client.put("/api/admin/sap-tenants", headers=admin, json={"project_name": "PROJ_A", "base_url": "https://sap.example.com",
+               "bp_comm_user": "U", "bp_password": "P", "material_comm_user": "M", "material_password": "Q"})
+    calls = []
+
+    def fake(url, user, password, params=None, **kw):
+        calls.append(url)
+        if "A_Plant" in url:
+            return {"success": True, "status_code": 200, "data": [{"Plant": "1000"}]}
+        return {"success": False, "status_code": 404, "error": "nf", "data": []}
+    monkeypatch.setattr(sap, "query_odata", fake)
+    out = client.post("/api/ws/PROJ_A/Material%20Master/sap-codes", headers=admin,
+                      json={"codes": {"plant": ["1000", "2000", " "], "sales_org": ["S1"]}}).json()
+    assert out["plant"] == {"checked": True, "missing": ["2000"], "count": 2}
+    assert out["sales_org"]["checked"] is False
+    client.post("/api/admin/sap-tenants/test", headers=admin, json={"project_name": "PROJ_A", "service_type": "BP"})
+    cfg = client.get("/api/admin/sap-tenants", headers=admin).json()[0]
+    assert cfg["last_tests"]["BP"]["success"] is False and cfg["last_tests"]["BP"]["by"] == "admin"
+
+
+def test_query_odata_retries_then_caches(monkeypatch):
+    seq = iter([503, 200, 200])
+
+    class C:
+        n = 0
+        def get(self, *a, **k):
+            C.n += 1
+            code = next(seq)
+            return httpx.Response(code, json={"d": {"results": [{"x": 1}]}}, request=httpx.Request("GET", "https://x"))
+    monkeypatch.setattr(sap.time, "sleep", lambda s: None)
+    sap._CACHE.clear()
+    r1 = sap.query_odata("https://x/A", "u", "p", client=C(), cache=True)
+    r2 = sap.query_odata("https://x/A", "u", "p", client=C(), cache=True)
+    assert r1["success"] and r2 == r1 and C.n == 2

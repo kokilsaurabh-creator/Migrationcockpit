@@ -475,7 +475,7 @@ export async function generateXmlPayload(
 
   // 4. Apply smart text wrapping on Name and Street fields across all sheets & rows
   for (const sheetName of Object.keys(finalSapData)) {
-    finalSapData[sheetName] = finalSapData[sheetName].map((row) => applySmartTextWrappingToRecord(row));
+    finalSapData[sheetName] = finalSapData[sheetName].map((row) => applySmartTextWrappingToRecord(row, masterType));
   }
 
   // 4.5. Wildcard '*' Storage Location Expansion for Plant Data / Store Location sheet

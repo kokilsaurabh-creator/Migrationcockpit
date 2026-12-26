@@ -167,3 +167,26 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
 4. Set `LEGACY_COMPAT=0` and redeploy.
 5. Admins re-enter SAP tenant settings (they were only in each browser before, so there was nothing on a server to move).
 6. Rotate the Supabase anon key in Supabase (it was public in the old code).
+
+## 9. After go-live: address split and SAP (27 Dec)
+
+- **Name and street split** (`frontend/src/utils/textWrapper.ts`). This is the one change to the XML engine, made on request.
+  - **Columns:** lines are found by column name, which is the same for Customer and Vendor: Name, Name 2–4 and Street, Street 2–5. The technical names (Customer `STREET_2`, Vendor `STR_SUPPL1` …) are filled too. Overflow is written even when the line was not mapped.
+  - **Existing values:** lines that already hold a value are kept and skipped.
+  - **Limits:** Street stays at 60 characters, the SAP field length; the other lines are 40.
+  - **Material Master** is left alone.
+- **Too-long warning:** text that does not fit in all the lines is listed on the XML screen after upload.
+- **Duplicates inside the file** (no SAP needed), listed on the XML screen after upload:
+  - identical rows;
+  - the same key with a different name;
+  - for Customer and Vendor, the same GSTIN, PAN or name on different records.
+- **Codes in SAP:** "Check codes in SAP" asks SAP whether the plants, company codes, sales and purchasing organisations in the file exist.
+  - It uses `API_PLANT_SRV`, `API_COMPANYCODE_SRV`, `API_SALESORGANIZATION_SRV` and `API_PURCHASINGORGANIZATION_SRV`.
+  - These must be in the communication arrangement of the project's communication user (Material user for Material, Business Partner user otherwise).
+  - A service SAP refuses is shown as "not checked".
+  - Only codes in the uploaded file are checked, not codes set by fixed rules.
+- **Faster SAP lookups:**
+  - up to 5 records are looked up at once;
+  - brief failures (timeouts, 429/502/503/504) are retried twice;
+  - answers are kept for 10 minutes, so a re-run does not ask SAP again. The cache lives in one server instance only.
+- **Last test result:** the last connection test per service (result, time, who) is stored and shown on SAP tenant settings, when the test used the saved settings. Database change: `db/migrations/003_sap_last_tests.sql` (one column, applied).

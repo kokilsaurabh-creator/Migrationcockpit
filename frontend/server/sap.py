@@ -13,6 +13,8 @@ Changes from the original:
 from __future__ import annotations
 
 import base64
+import time
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import logging
 from difflib import SequenceMatcher
@@ -72,6 +74,7 @@ def public_config(cfg: dict) -> dict:
         "pan_password_masked": MASK if cfg.get("pan_password_enc") else None,
         "updated_at": cfg.get("updated_at"),
         "updated_by": cfg.get("updated_by"),
+        "last_tests": cfg.get("last_tests") or {},
     }
 
 
@@ -83,8 +86,35 @@ def odata_quote(value: str) -> str:
     return str(value).replace("'", "''")
 
 
+_CACHE: dict[tuple, tuple[float, dict]] = {}
+_CACHE_TTL = 600.0  # seconds; a re-run within 10 minutes does not ask SAP again
+_RETRY_STATUS = {429, 502, 503, 504}
+
+
 def query_odata(url: str, user: str, password: str, params: dict | None = None, timeout: float = 12.0,
-                client: httpx.Client | None = None) -> dict:
+                client: httpx.Client | None = None, cache: bool = False, retries: int = 2) -> dict:
+    """GET an OData collection. Retries brief failures (timeouts, 429/502/503/504) with a short backoff.
+    With cache=True, successful answers are kept for 10 minutes (per URL, query and user)."""
+    key = (url, tuple(sorted((params or {}).items())), user)
+    if cache:
+        hit = _CACHE.get(key)
+        if hit and time.monotonic() - hit[0] < _CACHE_TTL:
+            return hit[1]
+    res = _query_once(url, user, password, params, timeout, client)
+    for attempt in range(retries):
+        if res["success"] or res["status_code"] not in _RETRY_STATUS:
+            break
+        time.sleep(0.5 * (3 ** attempt))
+        res = _query_once(url, user, password, params, timeout, client)
+    if cache and res["success"]:
+        if len(_CACHE) > 5000:
+            _CACHE.clear()
+        _CACHE[key] = (time.monotonic(), res)
+    return res
+
+
+def _query_once(url: str, user: str, password: str, params: dict | None, timeout: float,
+                client: httpx.Client | None) -> dict:
     if not url:
         return {"success": False, "error": "Empty URL provided", "status_code": 400, "data": []}
     try:
@@ -125,7 +155,7 @@ def test_connection(base_url: str, user: str, password: str, service_type: str,
         return {"success": False, "service_type": service_type, "message": "Base URL is required to test SAP connection", "status_code": 400}
     if not user:
         return {"success": False, "service_type": service_type, "message": f"Communication User is required for {name}", "status_code": 400}
-    res = query_odata(url, user, password, params={"$top": "1", "$format": "json"}, timeout=8.0, client=client)
+    res = query_odata(url, user, password, params={"$top": "1", "$format": "json"}, timeout=8.0, client=client, retries=0)
     status = res["status_code"]
     if res["success"]:
         msg = f"Successfully connected to SAP {name}! (HTTP {status})"
@@ -174,7 +204,7 @@ def material_matches(cfg: dict, secret: str, payload: dict, client: httpx.Client
     url = f"{base}{MATERIAL_ODATA_PATH}/A_ProductDescription"
     matches: list[dict] = []
     if code:
-        res = query_odata(url, user, password, client=client,
+        res = query_odata(url, user, password, client=client, cache=True,
                           params={"$filter": f"Product eq '{odata_quote(code)}'", "$top": "5", "$format": "json"})
         for item in res["data"] if res["success"] else []:
             sid = item.get("Product", code)
@@ -184,7 +214,7 @@ def material_matches(cfg: dict, secret: str, payload: dict, client: httpx.Client
             return matches
     if desc:
         first_word = desc.split()[0]
-        res = query_odata(url, user, password, client=client,
+        res = query_odata(url, user, password, client=client, cache=True,
                           params={"$filter": f"substringof('{odata_quote(first_word)}', ProductDescription)",
                                   "$top": "20", "$format": "json"})
         for item in res["data"] if res["success"] else []:
@@ -210,13 +240,13 @@ def bp_matches(cfg: dict, secret: str, payload: dict, client: httpx.Client) -> l
     password = decrypt(cfg.get("bp_password_enc") or "", secret)
     matches: list[dict] = []
     if gstin:
-        res = query_odata(f"{base}{BP_ODATA_PATH}/A_BusinessPartnerTaxNumber", user, password, client=client,
+        res = query_odata(f"{base}{BP_ODATA_PATH}/A_BusinessPartnerTaxNumber", user, password, client=client, cache=True,
                           params={"$filter": f"BPTaxType eq 'IN3' and BPTaxNumber eq '{odata_quote(gstin)}'", "$top": "5", "$format": "json"})
         for rec in res["data"] if res["success"] else []:
             bp = rec.get("BusinessPartner", "UNKNOWN_BP")
             matches.append(_match(bp, f"BP {bp} (Matched GSTIN)", "HARD", f"Tier 1 Hard Match: Exact GSTIN Found ({gstin})", 1.0, rec))
     if bank and not matches:
-        res = query_odata(f"{base}{BP_ODATA_PATH}/A_BPFinancialIdentification", user, password, client=client,
+        res = query_odata(f"{base}{BP_ODATA_PATH}/A_BPFinancialIdentification", user, password, client=client, cache=True,
                           params={"$filter": f"BankAccount eq '{odata_quote(bank)}'", "$top": "5", "$format": "json"})
         for rec in res["data"] if res["success"] else []:
             bp = rec.get("BusinessPartner", "UNKNOWN_BP")
@@ -224,12 +254,12 @@ def bp_matches(cfg: dict, secret: str, payload: dict, client: httpx.Client) -> l
     if pan and cfg.get("custom_pan_endpoint") and not matches:
         pan_user = cfg.get("pan_comm_user") or user
         pan_pass = decrypt(cfg.get("pan_password_enc") or "", secret) if cfg.get("pan_password_enc") else password
-        res = query_odata(cfg["custom_pan_endpoint"], pan_user, pan_pass, client=client, params={"pan": pan, "$format": "json"})
+        res = query_odata(cfg["custom_pan_endpoint"], pan_user, pan_pass, client=client, cache=True, params={"pan": pan, "$format": "json"})
         for rec in res["data"] if res["success"] else []:
             bp = rec.get("BusinessPartner") or rec.get("PAN") or "PAN_MATCH"
             matches.append(_match(bp, f"PAN Record ({pan})", "HARD", f"Tier 1 Hard Match: Verified PAN in Custom SAP API ({pan})", 1.0, rec))
     if name and not matches:
-        res = query_odata(f"{base}{BP_ODATA_PATH}/A_BusinessPartner", user, password, client=client,
+        res = query_odata(f"{base}{BP_ODATA_PATH}/A_BusinessPartner", user, password, client=client, cache=True,
                           params={"$filter": f"substringof('{odata_quote(name.split()[0])}', OrganizationBPName1)", "$top": "10", "$format": "json"})
         for rec in res["data"] if res["success"] else []:
             sap_name = rec.get("OrganizationBPName1") or rec.get("SearchTerm1") or ""
@@ -250,11 +280,63 @@ def check_duplicates(cfg: dict | None, secret: str, master: str, records: list[d
     own = client is None
     client = client or httpx.Client(timeout=12.0)
     try:
-        results = []
-        for rec in records:
-            m = material_matches(cfg, secret, rec, client) if master == "Material Master" else bp_matches(cfg, secret, rec, client)
-            results.append(m)
+        match = material_matches if master == "Material Master" else bp_matches
+        # Several records at a time; SAP still sees at most 5 requests from us at once.
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            results = list(pool.map(lambda rec: match(cfg, secret, rec, client), records))
     finally:
         if own:
             client.close()
     return {"results": results}
+
+
+# ---------------------------------------------------------------------------
+# organisational codes: do the plants, company codes ... in the file exist in SAP?
+# ---------------------------------------------------------------------------
+# kind -> (service path, entity set, key property). Each service must be in a communication arrangement for the user.
+CODE_SERVICES = {
+    "plant": ("/sap/opu/odata/sap/API_PLANT_SRV", "A_Plant", "Plant"),
+    "company_code": ("/sap/opu/odata/sap/API_COMPANYCODE_SRV", "A_CompanyCode", "CompanyCode"),
+    "sales_org": ("/sap/opu/odata/sap/API_SALESORGANIZATION_SRV", "A_SalesOrganization", "SalesOrganization"),
+    "purchasing_org": ("/sap/opu/odata/sap/API_PURCHASINGORGANIZATION_SRV", "A_PurchasingOrganization", "PurchasingOrganization"),
+}
+
+
+def check_codes(cfg: dict | None, secret: str, master: str, codes: dict[str, list[str]],
+                client: httpx.Client | None = None) -> dict:
+    """For each kind, which codes SAP does not know. A kind SAP can't answer for is reported as not checked."""
+    if not cfg:
+        raise SapNotConfigured("No SAP tenant is configured for this project. An admin can add one under Admin > SAP Tenant.")
+    prefix = "material" if master == "Material Master" else "bp"
+    user, base = cfg.get(f"{prefix}_comm_user") or "", (cfg.get("base_url") or "").rstrip("/")
+    if not user or not base:
+        raise SapNotConfigured("The communication user or SAP URL is not set for this project.")
+    password = decrypt(cfg.get(f"{prefix}_password_enc") or "", secret)
+    own = client is None
+    client = client or httpx.Client(timeout=12.0)
+    out: dict[str, dict] = {}
+    try:
+        for kind, values in codes.items():
+            if kind not in CODE_SERVICES:
+                continue
+            path, entity, prop = CODE_SERVICES[kind]
+            wanted = sorted({str(v).strip() for v in values if str(v).strip()})[:200]
+            found: set[str] = set()
+            error = None
+            for i in range(0, len(wanted), 20):
+                chunk = wanted[i:i + 20]
+                flt = " or ".join(f"{prop} eq '{odata_quote(v)}'" for v in chunk)
+                res = query_odata(f"{base}{path}/{entity}", user, password, client=client, cache=True,
+                                  params={"$filter": flt, "$select": prop, "$top": str(len(chunk)), "$format": "json"})
+                if not res["success"]:
+                    sc = res["status_code"]
+                    error = ("This SAP service is not available for the communication user (HTTP %s)." % sc
+                             if sc in (401, 403, 404) else res.get("error") or "SAP did not answer")
+                    break
+                found |= {str(r.get(prop, "")).strip() for r in res["data"]}
+            out[kind] = ({"checked": False, "error": error, "missing": []} if error else
+                         {"checked": True, "missing": [v for v in wanted if v not in found], "count": len(wanted)})
+    finally:
+        if own:
+            client.close()
+    return out

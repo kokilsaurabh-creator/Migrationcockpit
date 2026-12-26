@@ -44,3 +44,11 @@ export async function checkMasterDataDuplicates(
 ): Promise<DuplicateCheckResult> {
   return checkDuplicatesBatch(projectId, masterType, [recordPayload]);
 }
+
+export type CodeKind = 'plant' | 'company_code' | 'sales_org' | 'purchasing_org';
+export type CodeCheckResult = Partial<Record<CodeKind, { checked: boolean; missing: string[]; count?: number; error?: string }>>;
+
+/** Asks SAP whether the plants, company codes, sales and purchasing organisations in the file exist. */
+export async function checkSapCodes(projectName: string, masterType: MasterType, codes: Partial<Record<CodeKind, string[]>>): Promise<CodeCheckResult> {
+  return api<CodeCheckResult>(`${ws(projectName, masterType)}/sap-codes`, { body: { codes } });
+}
