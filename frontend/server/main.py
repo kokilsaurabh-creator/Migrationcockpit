@@ -31,7 +31,7 @@ from server.security import (create_token, decode_token, hash_password, is_legac
 
 log = logging.getLogger("server")
 
-Master = Literal["Material Master", "Vendor Master", "Customer Master", "BOM Master", "Routing Master"]
+Master = Literal["Material Master", "Vendor Master", "Customer Master", "BOM Master", "Routing Master", "Production Version"]
 
 
 # ---------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 import { MasterType, MigrationProject, UserPermission } from '../types';
 import { api, enc, errorMessage, ws } from '../lib/api';
 
-export const MASTERS: MasterType[] = ['Material Master', 'Vendor Master', 'Customer Master', 'BOM Master', 'Routing Master'];
+export const MASTERS: MasterType[] = ['Material Master', 'Vendor Master', 'Customer Master', 'BOM Master', 'Routing Master', 'Production Version'];
 export const LOCK_EVENT = 'project_lock_updated';
 
 export interface ProjectEntry {

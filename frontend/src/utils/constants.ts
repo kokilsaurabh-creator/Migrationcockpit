@@ -82,6 +82,26 @@ export const MASTER_CONFIGS: Record<MasterType, MasterConfig> = {
     badgeColor: 'text-teal-700 border-teal-300 bg-teal-50',
     badgeBg: 'bg-teal-600'
   },
+  'Production Version': {
+    baseColumns: [
+      'Material Number',
+      'Plant',
+      'Production Version',
+      'Short Text for Production Version',
+      'Valid-From Date of Production Version',
+      'Valid-To Date of Production Version',
+      'Task List Type',
+      'Key for Task List Group',
+      'Group Counter',
+      'Alternative BOM',
+      'BOM Usage'
+    ],
+    ruleKeys: ['Plant'],
+    primaryKey: 'Material Number',
+    xmlTemplateFile: 'Source data for Production version.xml',
+    badgeColor: 'text-rose-700 border-rose-300 bg-rose-50',
+    badgeBg: 'bg-rose-600'
+  },
   'Customer Master': {
     baseColumns: [
       'Customer Number',

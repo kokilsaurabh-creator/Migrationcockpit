@@ -23,7 +23,7 @@ import {
   Layers
 } from 'lucide-react';
 
-const ALL_MASTER_TYPES: MasterType[] = ['Material Master', 'Vendor Master', 'Customer Master', 'BOM Master', 'Routing Master'];
+const ALL_MASTER_TYPES: MasterType[] = ['Material Master', 'Vendor Master', 'Customer Master', 'BOM Master', 'Routing Master', 'Production Version'];
 
 export const ProjectManager: React.FC = () => {
   const [projects, setProjects] = useState<string[]>([]);

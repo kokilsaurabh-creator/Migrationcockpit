@@ -442,6 +442,7 @@ export const XmlGenerationTab: React.FC = () => {
       : selectedMaster === 'Customer Master' ? 'Distribution Channel & Division'
       : selectedMaster === 'BOM Master' ? 'Plant & BOM Usage'
       : selectedMaster === 'Routing Master' ? 'Routing Plant & Usage'
+      : selectedMaster === 'Production Version' ? 'Plant'
       : 'Purchasing Organization & Company Code';
 
   if (loading) {

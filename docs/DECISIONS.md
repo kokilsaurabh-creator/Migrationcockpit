@@ -226,3 +226,17 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
   - one routing with different plant, usage or status.
 - **SAP:** the plant code check works (Routing, Material and Work Center Plant). The SAP duplicate check says it is not available for routings yet.
 - **No database change.**
+
+## 12. Production Version (27 Dec)
+
+- **New master, "Production Version",** built like BOM and Routing:
+  - template `frontend/public/templates/Source data for Production version.xml`;
+  - schema `frontend/src/data/production_version_fields.json`, one sheet (General Data, 27 fields).
+- **Source file:** one row per production version.
+  - Key columns: Material Number, Plant, Production Version, Short Text, Valid-From and Valid-To dates, Task List Type, Key for Task List Group, Group Counter, Alternative BOM, BOM Usage.
+  - Fixed Rules conditions and `*` wildcards: Plant.
+- **Engine change:** the generator normally keeps one "General Data" row per key. That is switched off for Production Version, so several versions of one material all go into the file.
+- **File checks:** the same material, plant and version with different values, and Valid-To before Valid-From.
+- **Name and street wrapping** now runs only for Customer and Vendor.
+- **SAP:** the plant code check works. The duplicate check says it is not available for production versions yet.
+- **No database change.**

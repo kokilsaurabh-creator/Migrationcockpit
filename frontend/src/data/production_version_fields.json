@@ -1,0 +1,193 @@
+{
+  "General Data": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "VERID",
+      "description": "Production Version",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "TEXT1",
+      "description": "Short Text for Production Version",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ADATU",
+      "description": "Valid-From Date of Production Version",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "BDATU",
+      "description": "Valid-To Date of Production Version",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "MKSP",
+      "description": "Indicator: Product Version Is Locked",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BSTMI",
+      "description": "Minimum Lot Size Quantity",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BSTMA",
+      "description": "Material Maximum Lot Size Quantity",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PLNTY",
+      "description": "Task List Type",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ALNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CSPLT",
+      "description": "Apportionment Structure",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SERKZ",
+      "description": "Indicator: REM Allowed",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MDV01",
+      "description": "Production Line",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MDV02",
+      "description": "Planning Identification(Planning ID)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MATKO",
+      "description": "Other Material for BOM and Task List",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VERTO",
+      "description": "Distribution Key for Quantity Produced",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ELPRO",
+      "description": "Proposed Issue Storage Location",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ALORT",
+      "description": "Receiving Storage Location",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EWM_LGNUM",
+      "description": "Warehouse Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EWM_LGPLA",
+      "description": "Destination Storage Bin",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "UCMAT",
+      "description": "Reference Material for Original Batches",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PRVBE",
+      "description": "Default Supply Area for Components",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TSA_PRVBE",
+      "description": "Target PSA",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    }
+  ]
+}

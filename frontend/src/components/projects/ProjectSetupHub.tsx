@@ -1,6 +1,6 @@
 // frontend/src/components/projects/ProjectSetupHub.tsx
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Building2, Layers, Workflow, FolderOpen, Loader2, Lock, Package, PlusCircle, Search, Users, LayoutGrid, RefreshCw } from 'lucide-react';
+import { ArrowRight, Building2, Layers, Workflow, GitBranch, FolderOpen, Loader2, Lock, Package, PlusCircle, Search, Users, LayoutGrid, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useProject } from '../../context/ProjectContext';
 import { fetchProjectEntries, ProjectEntry } from '../../services/projectService';
@@ -10,13 +10,14 @@ import { EmptyState, PageHeader } from '../common/Modal';
 import { CreateProjectModal } from './CreateProjectModal';
 import { errorMessage } from '../../lib/api';
 
-const ORDER: MasterType[] = ['Material Master', 'Vendor Master', 'Customer Master', 'BOM Master', 'Routing Master'];
+const ORDER: MasterType[] = ['Material Master', 'Vendor Master', 'Customer Master', 'BOM Master', 'Routing Master', 'Production Version'];
 const META: Record<MasterType, { icon: React.ReactNode; tone: string; hint: string }> = {
   'Material Master': { icon: <Package className="w-4 h-4" />, tone: 'text-sky-700 bg-sky-50 border-sky-200', hint: 'Products (MM)' },
   'Vendor Master': { icon: <Building2 className="w-4 h-4" />, tone: 'text-violet-700 bg-violet-50 border-violet-200', hint: 'Suppliers (P2P)' },
   'Customer Master': { icon: <Users className="w-4 h-4" />, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200', hint: 'Customers (SD)' },
   'BOM Master': { icon: <Layers className="w-4 h-4" />, tone: 'text-orange-700 bg-orange-50 border-orange-200', hint: 'Bills of material (PP)' },
-  'Routing Master': { icon: <Workflow className="w-4 h-4" />, tone: 'text-teal-700 bg-teal-50 border-teal-200', hint: 'Routings (PP)' }
+  'Routing Master': { icon: <Workflow className="w-4 h-4" />, tone: 'text-teal-700 bg-teal-50 border-teal-200', hint: 'Routings (PP)' },
+  'Production Version': { icon: <GitBranch className="w-4 h-4" />, tone: 'text-rose-700 bg-rose-50 border-rose-200', hint: 'Production versions (PP)' }
 };
 
 export const ProjectSetupHub: React.FC = () => {

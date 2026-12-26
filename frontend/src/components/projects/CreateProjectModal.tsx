@@ -84,6 +84,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             <option value="Customer Master">Customer Master (SD / Sales)</option>
             <option value="BOM Master">BOM Master (PP / Bill of Material)</option>
             <option value="Routing Master">Routing Master (PP / Routing)</option>
+            <option value="Production Version">Production Version (PP)</option>
           </select>
         </div>
 

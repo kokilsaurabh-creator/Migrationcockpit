@@ -647,7 +647,8 @@ export async function generateXmlPayload(
     const dedupedRows: Record<string, string>[] = [];
     const seenKeys = new Set<string>();
     const seenTuples = new Set<string>();
-    const isHeaderSheet = sheetName === 'Basic Data' || sheetName === 'General Data';
+    // One row per key on header sheets; a material can have several production versions, so not for those.
+    const isHeaderSheet = masterType !== 'Production Version' && (sheetName === 'Basic Data' || sheetName === 'General Data');
 
     for (const r of activeRows) {
       let pkVal = normalizeVal(r[primaryKey]);

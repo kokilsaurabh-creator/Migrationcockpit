@@ -5,6 +5,7 @@ import vendorSchema from '../data/vendor_fields.json';
 import customerSchema from '../data/customer_fields.json';
 import bomSchema from '../data/bom_fields.json';
 import routingSchema from '../data/routing_fields.json';
+import productionVersionSchema from '../data/production_version_fields.json';
 
 export function loadMasterSchema(masterType: MasterType): MasterSchema {
   switch (masterType) {
@@ -18,6 +19,8 @@ export function loadMasterSchema(masterType: MasterType): MasterSchema {
       return bomSchema as MasterSchema;
     case 'Routing Master':
       return routingSchema as MasterSchema;
+    case 'Production Version':
+      return productionVersionSchema as MasterSchema;
     default:
       return {};
   }
@@ -113,6 +116,8 @@ export function isKeyInMaster(key: string, masterType: MasterType): boolean {
   } else if (masterType === 'Customer Master') {
     const custCustom = ['bpgrouping', 'customeraccountgroup', 'bptype', 'bp_type', 'bp type', 'companycode', 'salesorganization', 'distributionchannel', 'division', 'reconciliationaccount', 'akont', 'spart'];
     if (custCustom.includes(clean)) return true;
+  } else if (masterType === 'Production Version') {
+    if (['plant', 'werks'].includes(clean)) return true;
   } else if (masterType === 'Routing Master') {
     if (['routingplant', 'werks', 'usage', 'verwe'].includes(clean)) return true;
   } else if (masterType === 'BOM Master') {

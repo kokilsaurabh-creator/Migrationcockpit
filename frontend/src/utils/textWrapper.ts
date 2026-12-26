@@ -221,7 +221,7 @@ export function applySmartTextWrappingToRecord(
   master?: MasterType,
   overflows: WrapOverflow[] = []
 ): Record<string, string> {
-  if (master === 'Material Master' || master === 'BOM Master' || master === 'Routing Master') return { ...record };
+  if (master && master !== 'Customer Master' && master !== 'Vendor Master') return { ...record };
   const updated = { ...record };
   wrapGroup(updated, NAME_LINES, NAME_ALIASES, 'Name', master, overflows);
   wrapGroup(updated, STREET_LINES, STREET_ALIASES, 'Street', master, overflows);
@@ -231,7 +231,7 @@ export function applySmartTextWrappingToRecord(
 /** Source rows whose Name or Street will not fit in all the lines available (for a warning before generation). */
 export function findWrapOverflows(records: Record<string, any>[], master: MasterType): { row: number; overflow: WrapOverflow }[] {
   const out: { row: number; overflow: WrapOverflow }[] = [];
-  if (master === 'Material Master' || master === 'BOM Master' || master === 'Routing Master') return out;
+  if (master !== 'Customer Master' && master !== 'Vendor Master') return out;
   records.forEach((r, i) => {
     const list: WrapOverflow[] = [];
     const strRec: Record<string, string> = {};

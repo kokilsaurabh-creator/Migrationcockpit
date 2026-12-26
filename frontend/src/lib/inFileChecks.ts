@@ -11,7 +11,7 @@ export function findInFileDuplicates(records: Record<string, any>[], master: Mas
   if (!records.length) return [];
   const headers = Array.from(new Set(records.flatMap((r) => Object.keys(r))));
   const key = MASTER_CONFIGS[master].primaryKey;
-  const nameCol = master === 'BOM Master' || master === 'Routing Master' ? undefined : master === 'Material Master'
+  const nameCol = master === 'BOM Master' || master === 'Routing Master' || master === 'Production Version' ? undefined : master === 'Material Master'
     ? findCol(headers, [/^product description$/i, /^maktx$/i, /description/i])
     : findCol(headers, [/^name$/i, /^(customer|supplier|vendor) name$/i, /^name_?(org)?1$/i]);
   const groups: InFileGroup[] = [];
@@ -47,6 +47,19 @@ export function findInFileDuplicates(records: Record<string, any>[], master: Mas
       (r) => [val(r, 'BOM Component', 'IDNRK'), val(r, 'Component Quantity', 'MENGE')].join('|'));
     collect('Material used as its own component',
       (r) => { const m = val(r, 'Material Number', 'MATNR'); return m && m === val(r, 'BOM Component', 'IDNRK') ? m : ''; });
+  }
+  if (master === 'Production Version') {
+    const val = (r: Record<string, any>, ...ks: string[]) => ks.map((k) => norm(r[k])).find(Boolean) || '';
+    collect('Same material, plant and production version with different values',
+      (r) => { const v = val(r, 'Production Version', 'VERID'); return v ? [val(r, 'Material Number', 'MATNR'), val(r, 'Plant', 'WERKS'), v].join(' / ') : ''; },
+      (r) => headers.map((h) => norm(r[h])).join('\u0001'));
+    // Valid-To before Valid-From (dates as YYYYMMDD, YYYY-MM-DD or DD.MM.YYYY)
+    const ymd = (v: string) => { const t = v.replace(/\s/g, ''); let m = t.match(/^(\d{4})-?(\d{2})-?(\d{2})$/); if (m) return m[1] + m[2] + m[3]; m = t.match(/^(\d{2})[./-](\d{2})[./-](\d{4})$/); return m ? m[3] + m[2] + m[1] : ''; };
+    const bad = records.map((r, i) => {
+      const f = ymd(val(r, 'Valid-From Date of Production Version', 'ADATU')), t = ymd(val(r, 'Valid-To Date of Production Version', 'BDATU'));
+      return f && t && t < f ? i + 1 : 0;
+    }).filter(Boolean);
+    if (bad.length) groups.push({ kind: 'Valid-To date before Valid-From date', value: `${bad.length} row(s)`, rows: bad });
   }
   if (master === 'Routing Master') {
     const val = (r: Record<string, any>, ...ks: string[]) => ks.map((k) => norm(r[k])).find(Boolean) || '';

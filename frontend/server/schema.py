@@ -13,14 +13,16 @@ from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "src" / "data"
 
-MASTERS = ("Material Master", "Vendor Master", "Customer Master", "BOM Master", "Routing Master")
+MASTERS = ("Material Master", "Vendor Master", "Customer Master", "BOM Master", "Routing Master", "Production Version")
 _FILES = {"Material Master": "material_fields.json", "Vendor Master": "vendor_fields.json",
-          "Customer Master": "customer_fields.json", "BOM Master": "bom_fields.json", "Routing Master": "routing_fields.json"}
+          "Customer Master": "customer_fields.json", "BOM Master": "bom_fields.json", "Routing Master": "routing_fields.json",
+          "Production Version": "production_version_fields.json"}
 
 # MASTER_CONFIGS in frontend/src/utils/constants.ts (only what the server needs)
 RULE_KEYS = {
     "BOM Master": ["Plant", "BOM Usage"],
     "Routing Master": ["Routing Plant", "Usage"],
+    "Production Version": ["Plant"],
     "Material Master": ["Product Type", "Product Group", "Plant", "Sales Organization", "Distribution Channel"],
     "Vendor Master": ["BP Grouping", "Account Group", "BP Type", "Purchasing Organization", "Company Code"],
     "Customer Master": ["BP Grouping", "Customer Account Group", "BP Type", "Company Code", "Sales Organization",
@@ -30,6 +32,7 @@ RULE_KEYS = {
 _CUSTOM_KEYS = {
     "BOM Master": ['plant', 'werks', 'bomusage', 'stlan'],
     "Routing Master": ['routingplant', 'werks', 'usage', 'verwe'],
+    "Production Version": ['plant', 'werks'],
     "Material Master": ['producttype', 'productgroup', 'plant', 'salesorganization', 'distributionchannel',
                         'valuationclass', 'valuationcategory', 'division', 'accountassignmentgroup', 'profitcenter',
                         'indicatorbatchmanagementreq', 'indicatorbatchmanagementrequired', 'bklas', 'bwtty', 'spart',
