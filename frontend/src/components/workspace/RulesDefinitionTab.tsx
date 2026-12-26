@@ -1,5 +1,6 @@
 // frontend/src/components/workspace/RulesDefinitionTab.tsx
 import React, { useEffect, useState } from 'react';
+import { orderBySchema } from '../../lib/fieldOrder';
 import { useProject } from '../../context/ProjectContext';
 import { fetchProjectRules, saveProjectRules, getLastRulesSaveError } from '../../services/rulesService';
 import { fetchMappingsForProject } from '../../services/mappingService';
@@ -203,7 +204,8 @@ export const RulesDefinitionTab: React.FC = () => {
         .map((m) => getTechnicalFieldName(m.field_name, selectedMaster))
         .filter((f) => isKeyInMaster(f, selectedMaster));
 
-      const uniqueFields = Array.from(new Set(targetFields));
+      // XML order (view, then column), so the grid and the downloaded file follow the template.
+      const uniqueFields = orderBySchema(selectedMaster, Array.from(new Set(targetFields)));
       setRuleFields(uniqueFields);
     }).catch(() => undefined);
 

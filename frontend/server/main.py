@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from server import sap
 from server.config import settings
@@ -211,8 +211,15 @@ PROJECT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._\-()&]{0,118}[A-Za-z0-9._)\
 
 
 def _project_map(repo, user: dict) -> dict[str, list[str]]:
-    rows = repo.list_projects() if user.get("role") == "Admin" else repo.list_permissions(user["id"])
-    out: dict[str, list[str]] = {}
+    # Admins open every master of every project (the original app always showed all three);
+    # users see the masters an admin granted them.
+    if user.get("role") == "Admin":
+        out: dict[str, list[str]] = {}
+        for r in repo.list_projects():
+            out.setdefault(r["project_name"], list(MASTERS))
+        return out
+    rows = repo.list_permissions(user["id"])
+    out = {}
     for r in rows:
         out.setdefault(r["project_name"], [])
         if r["master_type"] not in out[r["project_name"]]:
@@ -268,6 +275,12 @@ class MappingItem(BaseModel):
     sourceField: str | None = None
     fixedValue: str | None = Field(None, max_length=255)
     isMandatory: bool = False
+
+    @model_validator(mode="after")
+    def _fixed_value_required(self):
+        if self.mappingType == "Fixed Values" and not (self.fixedValue or "").strip():
+            raise ValueError(f"Enter a fixed value for {self.fieldName}.")
+        return self
 
 
 class MappingSaveIn(BaseModel):

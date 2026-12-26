@@ -19,7 +19,7 @@ const TABS: { id: WorkspaceTab; label: string; icon: React.ReactNode }[] = [
 
 export const WorkspaceLayout: React.FC = () => {
   const { setStep } = useAuth();
-  const { currentProject, selectedMaster, allowedMasters, setAllowedMasters, setSelectedMaster, workspaceTab, setWorkspaceTab } = useProject();
+  const { currentProject, selectedMaster, allowedMasters, setAllowedMasters, setSelectedMaster, workspaceTab, setWorkspaceTab, guard } = useProject();
   const [locked, setLocked] = useState(false);
 
   // After a page reload, re-check which masters this user may open in this project.
@@ -53,7 +53,7 @@ export const WorkspaceLayout: React.FC = () => {
     <AppShell
       title={
         <span className="flex items-center gap-1.5 min-w-0">
-          <button className="hover:text-slate-800" onClick={() => setStep(1)}>Projects</button>
+          <button className="hover:text-slate-800" onClick={() => guard(() => setStep(1))}>Projects</button>
           <span className="text-slate-300">/</span>
           <span className="truncate">{currentProject}</span>
           <span className="text-slate-300">/</span>
@@ -69,7 +69,7 @@ export const WorkspaceLayout: React.FC = () => {
         {allowedMasters.length > 1 && (
           <div className="inline-flex p-1 rounded-xl bg-slate-200/70" role="tablist" aria-label="Master data area">
             {allowedMasters.map((m) => (
-              <button key={m} role="tab" aria-selected={m === selectedMaster} onClick={() => setSelectedMaster(m)}
+              <button key={m} role="tab" aria-selected={m === selectedMaster} onClick={() => guard(() => setSelectedMaster(m))}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${m === selectedMaster ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
                 {m.replace(' Master', '')}
               </button>
@@ -91,7 +91,7 @@ export const WorkspaceLayout: React.FC = () => {
       <div className="border-b border-slate-200 mb-6 overflow-x-auto">
         <nav className="flex gap-1 -mb-px" role="tablist">
           {TABS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={workspaceTab === t.id} onClick={() => setWorkspaceTab(t.id)}
+            <button key={t.id} role="tab" aria-selected={workspaceTab === t.id} onClick={() => guard(() => setWorkspaceTab(t.id))}
               className={`flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold border-b-2 transition whitespace-nowrap ${
                 workspaceTab === t.id ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}>

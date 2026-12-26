@@ -93,7 +93,10 @@ def test_password_change_signs_out_other_sessions(client):
 # --- projects & access -----------------------------------------------------------------
 def test_admin_sees_migration_projects_user_sees_permissions(client, repo):
     admin = login(client, "admin", "Adm1n-Test-Only")
-    assert {p["project_name"] for p in client.get("/api/projects", headers=admin).json()} == {"PROJ_A", "PROJ_B"}
+    listed = client.get("/api/projects", headers=admin).json()
+    assert {p["project_name"] for p in listed} == {"PROJ_A", "PROJ_B"}
+    # Admins open all three masters of every project, as in the original app.
+    assert all(p["masters"] == ["Material Master", "Vendor Master", "Customer Master"] for p in listed)
     grant(client, admin, repo)
     user = login(client, "tester", "User1234")
     assert client.get("/api/projects", headers=user).json() == [
@@ -137,6 +140,17 @@ def test_mapping_save_and_read_back(client, repo):
     rows = client.get(f"{base}/mappings", headers=admin).json()
     assert len(rows) == 1 and rows[0]["id"] == "legacy1" and rows[0]["field_name"] == "KUNNR"
     assert rows[0]["mapping_type"] == "Based on User Input"
+
+
+def test_fixed_value_cannot_be_blank(client, repo):
+    admin = login(client, "admin", "Adm1n-Test-Only")
+    base = "/api/ws/PROJ_A/Customer Master"
+    r = client.put(f"{base}/mappings", headers=admin, json={"view": "General Data", "items": [
+        {"fieldName": "KTOKD", "mappingType": "Fixed Values", "fixedValue": "   "}]})
+    assert r.status_code == 422 and "Enter a fixed value for KTOKD" in r.text
+    r = client.put(f"{base}/mappings", headers=admin, json={"view": "General Data", "items": [
+        {"fieldName": "KTOKD", "mappingType": "Fixed Values", "fixedValue": "CUST"}]})
+    assert r.status_code == 200 and r.json()["count"] == 1
 
 
 def test_lock_blocks_every_change_server_side(client, repo):
@@ -200,7 +214,7 @@ def test_delete_project_needs_confirmation_and_purges(client, repo):
     client.put("/api/ws/PROJ_A/Material Master/rules", headers=admin, json={"rules": [{"Plant": "1"}]})
     counts = client.get("/api/admin/projects/PROJ_A/counts", headers=admin).json()
     assert counts["project_fixed_rules"] == 1 and counts["user_permissions"] == 1
-    assert client.request("DELETE", "/api/admin/projects/PROJ_A", headers=admin, json={"confirm": "astec"}).status_code == 400
+    assert client.request("DELETE", "/api/admin/projects/PROJ_A", headers=admin, json={"confirm": "wrong-name"}).status_code == 400
     assert client.request("DELETE", "/api/admin/projects/PROJ_A", headers=admin, json={"confirm": "PROJ_A"}).status_code == 200
     assert not repo.list_rules("PROJ_A", "Material Master") and not repo.list_permissions()
 

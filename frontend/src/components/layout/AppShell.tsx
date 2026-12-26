@@ -38,7 +38,7 @@ const NavButton: React.FC<{ active?: boolean; disabled?: boolean; onClick: () =>
 
 export const AppShell: React.FC<{ title: React.ReactNode; children: React.ReactNode }> = ({ title, children }) => {
   const { user, step, setStep, logout } = useAuth();
-  const { currentProject, selectedMaster, allowedMasters, setSelectedMaster, workspaceTab, setWorkspaceTab } = useProject();
+  const { currentProject, selectedMaster, allowedMasters, setSelectedMaster, workspaceTab, setWorkspaceTab, guard } = useProject();
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
@@ -51,7 +51,7 @@ export const AppShell: React.FC<{ title: React.ReactNode; children: React.ReactN
 
   const sidebar = (
     <aside className="flex flex-col h-full w-64 bg-ink-950 text-slate-300">
-      <button onClick={() => { setStep(1); setNavOpen(false); }} className="flex items-center gap-2.5 px-5 h-16 border-b border-white/5 text-left">
+      <button onClick={() => guard(() => { setStep(1); setNavOpen(false); })} className="flex items-center gap-2.5 px-5 h-16 border-b border-white/5 text-left">
         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-lg shadow-brand-900/40">
           <Database className="w-4 h-4 text-white" />
         </div>
@@ -63,7 +63,7 @@ export const AppShell: React.FC<{ title: React.ReactNode; children: React.ReactN
 
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
         <div className="space-y-1">
-          <NavButton active={step === 1} onClick={() => { setStep(1); setNavOpen(false); }} icon={<LayoutGrid className="w-4 h-4" />}>
+          <NavButton active={step === 1} onClick={() => guard(() => { setStep(1); setNavOpen(false); })} icon={<LayoutGrid className="w-4 h-4" />}>
             Projects
           </NavButton>
         </div>
@@ -80,7 +80,7 @@ export const AppShell: React.FC<{ title: React.ReactNode; children: React.ReactN
           )}
           <div className="space-y-1">
             {WORKSPACE_NAV.map((n) => (
-              <NavButton key={n.tab} active={step === 2 && workspaceTab === n.tab} disabled={!currentProject} onClick={() => goWorkspace(n.tab)} icon={n.icon}>
+              <NavButton key={n.tab} active={step === 2 && workspaceTab === n.tab} disabled={!currentProject} onClick={() => guard(() => goWorkspace(n.tab))} icon={n.icon}>
                 {n.label}
               </NavButton>
             ))}
@@ -92,7 +92,7 @@ export const AppShell: React.FC<{ title: React.ReactNode; children: React.ReactN
             <div className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Master data</div>
             <div className="space-y-1">
               {allowedMasters.map((m) => (
-                <NavButton key={m} active={step === 2 && selectedMaster === m} onClick={() => { setSelectedMaster(m); setStep(2); setNavOpen(false); }} icon={masterIcon(m)}>
+                <NavButton key={m} active={step === 2 && selectedMaster === m} onClick={() => guard(() => { setSelectedMaster(m); setStep(2); setNavOpen(false); })} icon={masterIcon(m)}>
                   {m}
                 </NavButton>
               ))}
@@ -103,7 +103,7 @@ export const AppShell: React.FC<{ title: React.ReactNode; children: React.ReactN
         {user?.role === 'Admin' && (
           <div className="space-y-1">
             <div className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Administration</div>
-            <NavButton active={step === 4} onClick={() => { setStep(4); setNavOpen(false); }} icon={<Shield className="w-4 h-4" />}>
+            <NavButton active={step === 4} onClick={() => guard(() => { setStep(4); setNavOpen(false); })} icon={<Shield className="w-4 h-4" />}>
               Admin Console
             </NavButton>
           </div>
@@ -148,7 +148,7 @@ export const AppShell: React.FC<{ title: React.ReactNode; children: React.ReactN
                   <button role="menuitem" onClick={() => { setPwOpen(true); setMenuOpen(false); }} className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-slate-700 hover:bg-slate-50">
                     <KeyRound className="w-4 h-4 text-slate-400" /> Change password
                   </button>
-                  <button role="menuitem" onClick={() => logout()} className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-rose-600 hover:bg-rose-50">
+                  <button role="menuitem" onClick={() => guard(() => logout())} className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-rose-600 hover:bg-rose-50">
                     <LogOut className="w-4 h-4" /> Sign out
                   </button>
                 </div>

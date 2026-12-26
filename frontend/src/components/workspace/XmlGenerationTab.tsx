@@ -7,7 +7,8 @@ import {
   Download, Upload, Play, CheckCircle2, Loader2, FileSpreadsheet, Sparkles, ShieldAlert, ShieldCheck, AlertTriangle, Info, X
 } from 'lucide-react';
 import { useProject } from '../../context/ProjectContext';
-import { loadMasterSchema, getFieldDescription } from '../../utils/schemaLoader';
+import { loadMasterSchema } from '../../utils/schemaLoader';
+import { buildTemplateColumns, detectHeaderRow, downloadTemplateWorkbook } from '../../lib/templateWorkbook';
 import { fetchMappingsForProject } from '../../services/mappingService';
 import { fetchProjectRules } from '../../services/rulesService';
 import { fetchPlantSLocMappings } from '../../services/plantStorageLocationService';
@@ -126,35 +127,26 @@ export const XmlGenerationTab: React.FC = () => {
         setAllMappings(mappings);
         setSavedRules(rules);
 
-        const validMasterFields = new Set<string>();
-        Object.keys(schema).forEach((viewName) => {
-          (schema[viewName] || []).forEach((f) => {
-            if (f.field_name) validMasterFields.add(f.field_name);
-            if (f.description) validMasterFields.add(f.description);
-          });
-        });
-
-        const userMappedFields: string[] = [];
-        mappings.forEach((m) => {
-          if (m.mapping_type === 'Based on User Input' && validMasterFields.has(m.field_name)) {
-            const desc = getFieldDescription(m.field_name, selectedMaster);
-            if (!config.baseColumns.includes(desc) && !userMappedFields.includes(desc)) userMappedFields.push(desc);
-          }
-        });
-        setTemplateColumns([...config.baseColumns, ...userMappedFields]);
+        // Key columns, then user-input fields grouped by SAP view in XML order.
+        setTemplateColumns(buildTemplateColumns(selectedMaster, mappings).map((c) => c.header));
       })
       .catch((err) => setLoadError(`Could not load mappings and rules: ${errorMessage(err)}`))
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentProject, selectedMaster]);
 
-  const handleDownloadTemplate = () => {
-    const emptyRow: Record<string, string> = {};
-    templateColumns.forEach((col) => (emptyRow[col] = ''));
-    const worksheet = XLSX.utils.json_to_sheet([emptyRow]);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'User Data');
-    XLSX.writeFile(workbook, `${currentProject}_${selectedMaster.replace(/\s+/g, '_')}_Upload_Template.xlsx`);
+  const handleDownloadTemplate = async () => {
+    try {
+      await downloadTemplateWorkbook({
+        master: selectedMaster,
+        project: currentProject || '',
+        columns: buildTemplateColumns(selectedMaster, allMappings),
+        mappings: allMappings,
+        fileName: `${currentProject}_${selectedMaster.replace(/\s+/g, '_')}_Upload_Template.xlsx`
+      });
+    } catch (err) {
+      setToast({ type: 'error', msg: `Could not create the template: ${errorMessage(err)}` });
+    }
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -167,7 +159,15 @@ export const XmlGenerationTab: React.FC = () => {
         const workbook = XLSX.read(evt.target?.result, { type: 'binary' });
         const sheet = workbook.Sheets[workbook.SheetNames[0]];
         const zeros = keepLeadingZeros(sheet);
-        const data = XLSX.utils.sheet_to_json<Record<string, any>>(sheet, { defval: '' });
+        // Grouped templates have SAP view names in row 1 and the column names in row 2.
+        const topRange = XLSX.utils.decode_range(sheet['!ref'] || 'A1');
+        topRange.e.r = Math.min(topRange.e.r, topRange.s.r + 1);
+        const top = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, range: topRange, defval: '' });
+        const grouped = detectHeaderRow(top, selectedMaster) === 1;
+        const data = XLSX.utils.sheet_to_json<Record<string, any>>(
+          sheet,
+          grouped ? { defval: '', range: topRange.s.r + 1 } : { defval: '' }
+        );
 
         setUploadedRecords(data);
         setFileName(file.name);
@@ -344,7 +344,7 @@ export const XmlGenerationTab: React.FC = () => {
       )}
 
       <Step n={1} title="Download the source data template"
-        desc={<>Excel template with the base columns and the fields mapped as <b>Based on User Input</b> for {selectedMaster} ({templateColumns.length} columns).</>}
+        desc={<>Excel template with the key fields first, then the fields mapped as <b>Based on User Input</b> grouped by SAP view in XML order ({templateColumns.length} columns). Key columns stay frozen while you scroll.</>}
         actions={<button onClick={handleDownloadTemplate} className="btn-secondary"><FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Download template</button>}
       />
 

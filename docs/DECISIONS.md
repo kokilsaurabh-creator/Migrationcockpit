@@ -62,6 +62,34 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
     forever), which could lead someone to re-enter or overwrite rules. They now show an error.
 11. **Uploading the same file twice did nothing** (the file picker kept the old value). Fixed.
 12. **Storage location export** didn't escape quotes in CSV. Fixed.
+13. **Admins saw only Material Master** for each project, because the project list only has Material rows. Admins now
+    see all three master data areas on every project, as in the original app. Users still see only what they are granted.
+14. **Field order in downloads was random.** The upload template and the Fixed Rules columns took the order the database
+    returned. Both now follow the XML template: by view, then by column.
+
+## 3a. Field selection (after preview feedback)
+
+- **Save before leaving.** With unsaved field changes, switching view, tab, master area or screen opens a dialog: go back
+  and save, or discard the changes. Closing the browser tab asks too.
+- **Fixed Values need a value.** Saving is refused while a field set to Fixed Values has an empty value (checked in the
+  browser and on the server).
+- **Mandatory fields cannot be blank.** For mandatory fields, "Blank (Default)" and "Keep Blank" cannot be chosen, and a
+  view cannot be saved while one of its mandatory fields is blank. Exception: the record key (Product / Customer /
+  Supplier number), which the XML engine fills on every sheet; it is shown as "Key · auto".
+- **XML order on screen.** Views are listed down the side in XML sheet order, numbered, with progress and a warning count;
+  fields show their column position (#) in the XML sheet. The saved-mappings list is in XML order unless sorted by a column.
+- New layout: wider rule column, search, "Mandatory only" and "Needs attention" filters, highlighted unsaved and invalid
+  rows, a Discard button.
+
+## 3b. Upload template (after preview feedback)
+
+- Columns: key fields first, then the "Based on User Input" fields grouped by SAP view in XML order.
+- Row 1 names the view of each column group (colour bands); row 2 holds the column names the XML engine reads.
+- Key columns and the two header rows are frozen while scrolling; mandatory column names are red; each column name has a
+  note with its technical name, type and length; all cells are text, so leading zeros stay.
+- Extra sheets: "Field Guide" (every column with view, technical name, required, type, length) and "How to use".
+- Uploads read both the new grouped template and older templates with the column names in row 1.
+- The template is built with ExcelJS, loaded only when a template is downloaded.
 
 ## 4. New features
 

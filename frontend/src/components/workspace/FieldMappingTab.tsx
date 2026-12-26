@@ -1,601 +1,421 @@
 // frontend/src/components/workspace/FieldMappingTab.tsx
-import React, { useEffect, useState } from 'react';
+// Field selection: one SAP view at a time, in the same view and column order as the XML template.
+// Edits must be saved (or discarded) before another view, tab, master or screen can open.
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useProject } from '../../context/ProjectContext';
 import { getLegacyViewInfo, loadMasterSchema, getTechnicalFieldName } from '../../utils/schemaLoader';
 import { fetchMappingsForProject, saveMappingsBatch, FieldMappingItem } from '../../services/mappingService';
 import { isProjectLocked, fetchProjectMasterLockStatuses } from '../../services/projectService';
-import { FieldMapping, MappingType, SchemaField } from '../../types';
+import { FieldMapping, MappingType, MasterType, SchemaField } from '../../types';
 import { MAPPING_OPTIONS } from '../../utils/constants';
-import { StatusBadge } from '../common/StatusBadge';
+import { viewIndex } from '../../lib/fieldOrder';
 import { Toast } from '../common/Toast';
 import {
-  Save,
-  Filter,
-  Eye,
-  CheckCircle2,
-  Loader2,
-  Layers,
-  Search,
-  X,
-  BarChart2,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-  ChevronRight,
-  Lock
+  Save, Eye, EyeOff, CheckCircle2, Loader2, Layers, Search, X, ArrowUpDown, ArrowUp, ArrowDown,
+  ChevronRight, Lock, AlertCircle, Undo2, KeyRound, ListFilter
 } from 'lucide-react';
 
+type FieldState = { mappingType: MappingType; fixedValue: string; sourceField: string };
+type SortField = 'xml' | 'view_name' | 'field_name' | 'is_mandatory' | 'mapping_type' | 'fixed_value';
+
+const BLANK: FieldState = { mappingType: 'Blank (Default)', fixedValue: '', sourceField: '' };
+const BLANK_RULES: MappingType[] = ['Blank (Default)', 'Keep Blank'];
+
+// The XML engine copies the record key into these columns on every sheet, so they are never empty.
+const AUTO_KEY_NAMES = new Set(['product number', 'product', 'matnr', 'customer number', 'kunnr', 'supplier number', 'vendor code', 'lifnr']);
+const isAutoKey = (f: SchemaField) =>
+  AUTO_KEY_NAMES.has((f.description || '').trim().toLowerCase()) || AUTO_KEY_NAMES.has((f.field_name || '').trim().toLowerCase());
+const blankNotAllowed = (f: SchemaField) => f.is_mandatory && !isAutoKey(f);
+
+const RULE_STYLE: Record<string, string> = {
+  'Based on User Input': 'bg-sky-50 text-sky-700 ring-sky-200',
+  'Fixed Values': 'bg-violet-50 text-violet-700 ring-violet-200',
+  'Based on Fixed Rules': 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+  'Keep Blank': 'bg-slate-100 text-slate-600 ring-slate-200',
+  'Blank (Default)': 'bg-white text-slate-400 ring-slate-200'
+};
+
+/** Saved mappings of one view, keyed by technical name, saved name and description (same matching as before). */
+function buildViewState(mappings: FieldMapping[], view: string, viewFields: SchemaField[], master: MasterType) {
+  const [cleanView] = getLegacyViewInfo(view);
+  const state: Record<string, FieldState> = {};
+  // Exact technical-name rows are applied after legacy description rows, so they win.
+  const sorted = [...mappings].sort((a, b) => {
+    const techA = viewFields.some((f) => f.field_name.toLowerCase() === a.field_name.trim().toLowerCase());
+    const techB = viewFields.some((f) => f.field_name.toLowerCase() === b.field_name.trim().toLowerCase());
+    if (!techA && techB) return -1;
+    if (techA && !techB) return 1;
+    return 0;
+  });
+  sorted.forEach((m) => {
+    const [cleanM] = getLegacyViewInfo(m.view_name);
+    if ((m.view_name === view || cleanM === cleanView) && m.field_name) {
+      const entry: FieldState = {
+        mappingType: m.mapping_type,
+        fixedValue: m.fixed_value || '',
+        sourceField: m.source_field || (m.mapping_type === 'Based on User Input' ? m.fixed_value : '') || ''
+      };
+      const techKey = getTechnicalFieldName(m.field_name, master);
+      state[techKey] = entry;
+      state[m.field_name] = entry;
+      const sf = viewFields.find((f) => f.field_name === m.field_name || f.description === m.field_name || f.field_name === techKey);
+      if (sf?.description) state[sf.description] = entry;
+    }
+  });
+  return state;
+}
+
+const stateOf = (state: Record<string, FieldState>, f: SchemaField): FieldState =>
+  state[f.field_name] || (f.description ? state[f.description] : undefined) || BLANK;
+
+/** Problems that block saving, keyed by technical field name. */
+function validateView(fields: SchemaField[], state: Record<string, FieldState>): Record<string, string> {
+  const errors: Record<string, string> = {};
+  fields.forEach((f) => {
+    const s = stateOf(state, f);
+    if (s.mappingType === 'Fixed Values' && !s.fixedValue.trim()) errors[f.field_name] = 'Enter the fixed value.';
+    else if (blankNotAllowed(f) && BLANK_RULES.includes(s.mappingType)) errors[f.field_name] = 'Mandatory field: choose how it is filled.';
+  });
+  return errors;
+}
+
 export const FieldMappingTab: React.FC = () => {
-  const { currentProject, selectedMaster } = useProject();
-  const [isLocked, setIsLocked] = useState<boolean>(() =>
-    isProjectLocked(currentProject || '', selectedMaster)
-  );
+  const { currentProject, selectedMaster, setUnsavedChanges, guard } = useProject();
+  const [isLocked, setIsLocked] = useState<boolean>(() => isProjectLocked(currentProject || '', selectedMaster));
 
   useEffect(() => {
-    let isMounted = true;
+    let alive = true;
     const updateLock = async () => {
       await fetchProjectMasterLockStatuses();
-      if (isMounted) {
-        setIsLocked(isProjectLocked(currentProject || '', selectedMaster));
-      }
+      if (alive) setIsLocked(isProjectLocked(currentProject || '', selectedMaster));
     };
     updateLock();
     window.addEventListener('project_lock_updated', updateLock);
     return () => {
-      isMounted = false;
+      alive = false;
       window.removeEventListener('project_lock_updated', updateLock);
     };
   }, [currentProject, selectedMaster]);
 
-  const schema = loadMasterSchema(selectedMaster);
-
-  const viewOptions = Object.keys(schema);
+  const schema = useMemo(() => loadMasterSchema(selectedMaster), [selectedMaster]);
+  const viewOptions = useMemo(() => Object.keys(schema), [schema]);
   const [selectedView, setSelectedView] = useState<string>(viewOptions[0] || '');
-  const [filterMandatory, setFilterMandatory] = useState<boolean>(false);
-  const [searchTerm, setSearchTerm] = useState<string>('');
-  const [showSavedContext, setShowSavedContext] = useState<boolean>(false);
-
-  // Dirty Field Tracking State (remembers modified fields to optimize saving)
+  const [filterMandatory, setFilterMandatory] = useState(false);
+  const [onlyIssues, setOnlyIssues] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [viewSearch, setViewSearch] = useState('');
+  const [showSaved, setShowSaved] = useState(false);
   const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
+  const [showErrors, setShowErrors] = useState(false);
 
-  // Saved Drawer Filter & Sorting State
-  const [drawerSearch, setDrawerSearch] = useState<string>('');
-  const [drawerRuleFilter, setDrawerRuleFilter] = useState<string>('all');
-  const [drawerViewFilter, setDrawerViewFilter] = useState<string>('all');
-  const [sortField, setSortField] = useState<'view_name' | 'field_name' | 'is_mandatory' | 'mapping_type' | 'fixed_value'>('view_name');
+  const [drawerSearch, setDrawerSearch] = useState('');
+  const [drawerRuleFilter, setDrawerRuleFilter] = useState('all');
+  const [drawerViewFilter, setDrawerViewFilter] = useState('all');
+  const [sortField, setSortField] = useState<SortField>('xml');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
 
   const [savedMappings, setSavedMappings] = useState<FieldMapping[]>([]);
-  const [currentFormState, setCurrentFormState] = useState<
-    Record<string, { mappingType: MappingType; fixedValue: string; sourceField: string }>
-  >({});
-
-  const [loading, setLoading] = useState<boolean>(true);
-  const [saving, setSaving] = useState<boolean>(false);
+  const [formState, setFormState] = useState<Record<string, FieldState>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
+  const viewFields = useMemo(() => schema[selectedView] || [], [schema, selectedView]);
+  const hasTypes = viewFields.some((f) => f.data_type || f.length);
+  const dirty = dirtyFields.size > 0;
+
+  // Tell the app about unsaved edits, so other screens ask before leaving.
   useEffect(() => {
-    const currentViews = Object.keys(loadMasterSchema(selectedMaster));
+    setUnsavedChanges(dirty ? `You changed ${dirtyFields.size} field(s) in "${selectedView}" and have not saved them.` : null);
+  }, [dirty, dirtyFields.size, selectedView, setUnsavedChanges]);
+  useEffect(() => () => setUnsavedChanges(null), [setUnsavedChanges]);
+
+  useEffect(() => {
     setSearchTerm('');
-    if (currentViews.length > 0) {
-      if (!selectedView || !currentViews.includes(selectedView)) {
-        setSelectedView(currentViews[0]);
-      }
-    } else {
-      setSelectedView('');
-    }
+    setSelectedView((v) => (viewOptions.includes(v) ? v : viewOptions[0] || ''));
     setDirtyFields(new Set());
-  }, [selectedMaster]);
+  }, [viewOptions]);
 
-  // Load existing saved mappings for project
-  useEffect(() => {
-    if (!currentProject) return;
+  const reload = useCallback(() => {
+    if (!currentProject) return Promise.resolve();
     setLoading(true);
-    fetchMappingsForProject(currentProject, selectedMaster).then((mappings) => {
-      setSavedMappings(mappings);
+    return fetchMappingsForProject(currentProject, selectedMaster)
+      .then(setSavedMappings)
+      .catch((err) => setToast({ type: 'error', msg: `Could not load saved mappings: ${err?.message || err}` }))
+      .finally(() => setLoading(false));
+  }, [currentProject, selectedMaster]);
 
-      // Populate current form state for selected view matching either raw or normalized view name
-      const [cleanSelectedView] = getLegacyViewInfo(selectedView);
-      const stateMap: Record<string, { mappingType: MappingType; fixedValue: string; sourceField: string }> = {};
+  useEffect(() => {
+    reload();
+  }, [reload]);
 
-      const currentViewFields = schema[selectedView] || [];
+  // The form shows the saved state of the open view until the user edits it.
+  useEffect(() => {
+    setFormState(buildViewState(savedMappings, selectedView, viewFields, selectedMaster));
+    setDirtyFields(new Set());
+    setShowErrors(false);
+  }, [savedMappings, selectedView, viewFields, selectedMaster]);
 
-      // Sort mappings so exact technical key rows are processed after legacy description rows
-      const sortedMappings = [...mappings].sort((a, b) => {
-        const isTechA = currentViewFields.some((f) => f.field_name.toLowerCase() === a.field_name.trim().toLowerCase());
-        const isTechB = currentViewFields.some((f) => f.field_name.toLowerCase() === b.field_name.trim().toLowerCase());
-        if (!isTechA && isTechB) return -1;
-        if (isTechA && !isTechB) return 1;
-        return 0;
-      });
+  const masterSavedMappings = useMemo(() => {
+    const clean = viewOptions.map((k) => getLegacyViewInfo(k)[0]);
+    return savedMappings.filter((m) => viewOptions.includes(m.view_name) || clean.includes(getLegacyViewInfo(m.view_name)[0]));
+  }, [savedMappings, viewOptions]);
 
-      sortedMappings.forEach((m) => {
-        const [cleanMView] = getLegacyViewInfo(m.view_name);
-        if (m.view_name === selectedView || cleanMView === cleanSelectedView) {
-          if (m.field_name) {
-            const entry = {
-              mappingType: m.mapping_type,
-              fixedValue: m.fixed_value || '',
-              sourceField: m.source_field || (m.mapping_type === 'Based on User Input' ? m.fixed_value : '') || ''
-            };
-
-            const techKey = getTechnicalFieldName(m.field_name, selectedMaster);
-            stateMap[techKey] = entry;
-            stateMap[m.field_name] = entry;
-
-            // Also associate by description if available in schema
-            const sf = currentViewFields.find(
-              (f) => f.field_name === m.field_name || f.description === m.field_name || f.field_name === techKey
-            );
-            if (sf && sf.description) {
-              stateMap[sf.description] = entry;
-            }
-          }
-        }
-      });
-      setCurrentFormState(stateMap);
-      setDirtyFields(new Set());
-      setLoading(false);
-    }).catch((err) => {
-      setLoading(false);
-      setToast({ type: 'error', msg: `Could not load saved mappings: ${err?.message || err}` });
+  // Saved progress of every view, for the view list.
+  const savedViewStats = useMemo(() => {
+    const out: Record<string, { configured: number; total: number; issues: number }> = {};
+    viewOptions.forEach((v) => {
+      const fields = schema[v] || [];
+      const st = buildViewState(savedMappings, v, fields, selectedMaster);
+      const configured = fields.filter((f) => stateOf(st, f).mappingType !== 'Blank (Default)').length;
+      // A view nobody has started is not flagged; a started view with gaps is.
+      const issues = configured === 0 ? 0 : Object.keys(validateView(fields, st)).length;
+      out[v] = { configured, total: fields.length, issues };
     });
-  }, [currentProject, selectedMaster, selectedView]);
+    return out;
+  }, [viewOptions, schema, savedMappings, selectedMaster]);
 
-  const masterSchemaKeys = Object.keys(schema);
-  const masterCleanKeys = masterSchemaKeys.map((k) => getLegacyViewInfo(k)[0]);
+  const errors = useMemo(() => validateView(viewFields, formState), [viewFields, formState]);
+  const errorCount = Object.keys(errors).length;
+  const mandatoryFields = viewFields.filter((f) => f.is_mandatory);
+  const mandatoryDone = mandatoryFields.filter((f) => !errors[f.field_name]).length;
+  const openConfigured = viewFields.filter((f) => stateOf(formState, f).mappingType !== 'Blank (Default)').length;
 
-  const filteredSavedMappings = savedMappings.filter((m) => {
-    const [cleanMView] = getLegacyViewInfo(m.view_name);
-    return masterSchemaKeys.includes(m.view_name) || masterCleanKeys.includes(cleanMView);
-  });
-
-  // KPI Metrics
-  const totalSavedCount = filteredSavedMappings.length;
-  const mandatoryCount = filteredSavedMappings.filter((m) => m.is_mandatory).length;
-  const userInputCount = filteredSavedMappings.filter((m) => m.mapping_type === 'Based on User Input').length;
-  const fixedValCount = filteredSavedMappings.filter((m) => m.mapping_type === 'Fixed Values').length;
-  const blankCount = filteredSavedMappings.filter((m) => m.mapping_type === 'Blank (Default)').length;
-
-  // Filter & Sort Drawer Rows
-  const displayedSavedMappings = filteredSavedMappings
-    .filter((m) => {
-      if (drawerViewFilter !== 'all') {
-        const [cleanMView] = getLegacyViewInfo(m.view_name);
-        const [cleanTarget] = getLegacyViewInfo(drawerViewFilter);
-        if (m.view_name !== drawerViewFilter && cleanMView !== cleanTarget) return false;
-      }
-      if (drawerRuleFilter !== 'all' && m.mapping_type !== drawerRuleFilter) return false;
-      if (drawerSearch.trim()) {
-        const query = drawerSearch.toLowerCase().trim();
-        const matchView = m.view_name.toLowerCase().includes(query);
-        const matchField = m.field_name.toLowerCase().includes(query);
-        const matchSource = (m.source_field || '').toLowerCase().includes(query);
-        const matchVal = (m.fixed_value || '').toLowerCase().includes(query);
-
-        let matchDesc = false;
-        const viewFields = schema[m.view_name] || [];
-        const sf = viewFields.find(
-          (f) => f.field_name === m.field_name || f.description === m.field_name
-        );
-        if (sf && sf.description) {
-          matchDesc = sf.description.toLowerCase().includes(query);
-        }
-
-        if (!matchView && !matchField && !matchSource && !matchVal && !matchDesc) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      let valA: any = a[sortField] ?? '';
-      let valB: any = b[sortField] ?? '';
-      if (typeof valA === 'boolean') valA = valA ? 1 : 0;
-      if (typeof valB === 'boolean') valB = valB ? 1 : 0;
-      if (typeof valA === 'string') valA = valA.toLowerCase();
-      if (typeof valB === 'string') valB = valB.toLowerCase();
-
-      if (valA < valB) return sortOrder === 'asc' ? -1 : 1;
-      if (valA > valB) return sortOrder === 'asc' ? 1 : -1;
-      return 0;
-    });
-
-  const handleSort = (field: 'view_name' | 'field_name' | 'is_mandatory' | 'mapping_type' | 'fixed_value') => {
-    if (sortField === field) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortOrder('asc');
-    }
-  };
-
-  const activeFields: SchemaField[] = (schema[selectedView] || [])
-    .filter((f) => !filterMandatory || f.is_mandatory)
-    .filter((f) => {
-      if (!searchTerm.trim()) return true;
+  const activeFields = viewFields
+    .map((f, i) => ({ f, pos: i + 1 }))
+    .filter(({ f }) => !filterMandatory || f.is_mandatory)
+    .filter(({ f }) => !onlyIssues || errors[f.field_name])
+    .filter(({ f }) => {
       const term = searchTerm.toLowerCase().trim();
-      const matchName = f.field_name.toLowerCase().includes(term);
-      const matchDesc = (f.description || '').toLowerCase().includes(term);
-      const matchDataType = (f.data_type || '').toLowerCase().includes(term);
-      return matchName || matchDesc || matchDataType;
+      if (!term) return true;
+      return f.field_name.toLowerCase().includes(term) || (f.description || '').toLowerCase().includes(term) || (f.data_type || '').toLowerCase().includes(term);
     });
 
-  const getFieldState = (field: SchemaField) => {
-    return (
-      currentFormState[field.field_name] ||
-      (field.description ? currentFormState[field.description] : undefined) || {
-        mappingType: 'Blank (Default)',
-        fixedValue: '',
-        sourceField: ''
-      }
-    );
+  const openView = (v: string, search = '') => {
+    setDirtyFields(new Set());
+    setSelectedView(v);
+    setSearchTerm(search);
+    setOnlyIssues(false);
+  };
+  const changeView = (v: string) => {
+    if (v !== selectedView) guard(() => openView(v));
   };
 
-  const handleFieldChange = (
-    field: SchemaField,
-    key: 'mappingType' | 'fixedValue' | 'sourceField',
-    val: string
-  ) => {
-    const currentState = getFieldState(field);
-    const updatedState = {
-      mappingType: key === 'mappingType' ? (val as MappingType) : currentState.mappingType,
-      fixedValue: key === 'fixedValue' ? val : currentState.fixedValue,
-      sourceField: key === 'sourceField' ? val : currentState.sourceField
-    };
-
-    setCurrentFormState((prev) => ({
-      ...prev,
-      [field.field_name]: updatedState,
-      ...(field.description ? { [field.description]: updatedState } : {})
-    }));
-
-    // Mark field as dirty/modified
-    setDirtyFields((prev) => {
-      const next = new Set(prev);
-      next.add(field.field_name);
-      return next;
-    });
+  const handleFieldChange = (field: SchemaField, key: keyof FieldState, val: string) => {
+    const next: FieldState = { ...stateOf(formState, field), [key]: val } as FieldState;
+    setFormState((prev) => ({ ...prev, [field.field_name]: next, ...(field.description ? { [field.description]: next } : {}) }));
+    setDirtyFields((prev) => new Set(prev).add(field.field_name));
   };
 
-  const handleSaveAll = async () => {
+  const discard = () => {
+    setFormState(buildViewState(savedMappings, selectedView, viewFields, selectedMaster));
+    setDirtyFields(new Set());
+    setShowErrors(false);
+    setUnsavedChanges(null);
+  };
+
+  const handleSave = async () => {
     if (!currentProject || !selectedView) return;
-
-    const fieldsInView = schema[selectedView] || [];
-    const changedFields = fieldsInView.filter((f) => dirtyFields.has(f.field_name));
-
-    if (changedFields.length === 0) {
-      setToast({
-        type: 'success',
-        msg: `No mapping changes detected for ${selectedView}.`
-      });
+    const changed = viewFields.filter((f) => dirtyFields.has(f.field_name));
+    if (changed.length === 0) {
+      setToast({ type: 'success', msg: `No changes to save in ${selectedView}.` });
       return;
     }
-
+    if (errorCount > 0) {
+      setShowErrors(true);
+      setToast({ type: 'error', msg: `Not saved: fix the ${errorCount} field(s) marked in red first.` });
+      return;
+    }
     setSaving(true);
     setToast(null);
-
-    const itemsToSave: FieldMappingItem[] = changedFields.map((field) => {
-      const state = getFieldState(field);
+    const items: FieldMappingItem[] = changed.map((field) => {
+      const s = stateOf(formState, field);
       return {
         fieldName: field.field_name,
         fieldDescription: field.description,
-        mappingType: state.mappingType,
-        sourceField: state.sourceField,
-        fixedValue: state.fixedValue,
+        mappingType: s.mappingType,
+        sourceField: s.sourceField,
+        fixedValue: s.mappingType === 'Fixed Values' ? s.fixedValue.trim() : s.fixedValue,
         isMandatory: field.is_mandatory
       };
     });
-
-    const result = await saveMappingsBatch(currentProject, selectedView, itemsToSave, selectedMaster);
-
+    const result = await saveMappingsBatch(currentProject, selectedView, items, selectedMaster);
     setSaving(false);
     if (result.count > 0) {
-      setToast({
-        type: 'success',
-        msg: `Successfully saved & updated ${result.count} modified field mapping(s) for ${selectedView}!`
-      });
+      setToast({ type: 'success', msg: `Saved ${result.count} field(s) in ${selectedView}.` });
       setDirtyFields(new Set());
-      // Refresh saved mappings from DB
-      fetchMappingsForProject(currentProject, selectedMaster).then(setSavedMappings).catch(() => undefined);
+      setUnsavedChanges(null);
+      reload();
     } else {
-      if (result.error && result.error.includes('locked')) {
-        setIsLocked(true);
-      }
-      setToast({
-        type: 'error',
-        msg: result.error || 'Failed to save field mappings.'
-      });
+      if (result.error && result.error.toLowerCase().includes('locked')) setIsLocked(true);
+      setToast({ type: 'error', msg: result.error || 'Failed to save field mappings.' });
     }
   };
 
+  // Saved mappings panel (all views), XML order by default
+  const displayedSaved = masterSavedMappings
+    .filter((m) => {
+      if (drawerViewFilter !== 'all') {
+        const [a] = getLegacyViewInfo(m.view_name);
+        const [b] = getLegacyViewInfo(drawerViewFilter);
+        if (m.view_name !== drawerViewFilter && a !== b) return false;
+      }
+      if (drawerRuleFilter !== 'all' && m.mapping_type !== drawerRuleFilter) return false;
+      const q = drawerSearch.toLowerCase().trim();
+      if (q) {
+        const sf = (schema[m.view_name] || []).find((f) => f.field_name === m.field_name || f.description === m.field_name);
+        const hay = [m.view_name, m.field_name, m.source_field, m.fixed_value, sf?.description].map((x) => (x || '').toLowerCase());
+        if (!hay.some((h) => h.includes(q))) return false;
+      }
+      return true;
+    })
+    .map((m) => {
+      const vi = viewIndex(selectedMaster, m.view_name);
+      const fields = schema[viewOptions[vi]] || [];
+      const tech = getTechnicalFieldName(m.field_name, selectedMaster);
+      const fi = fields.findIndex((f) => f.field_name === m.field_name || f.description === m.field_name || f.field_name === tech);
+      return { m, vi, fi: fi < 0 ? 9999 : fi };
+    })
+    .sort((a, b) => {
+      let d: number;
+      if (sortField === 'xml') d = a.vi - b.vi || a.fi - b.fi;
+      else {
+        const va = a.m[sortField] ?? '';
+        const vb = b.m[sortField] ?? '';
+        const na = typeof va === 'boolean' ? Number(va) : String(va).toLowerCase();
+        const nb = typeof vb === 'boolean' ? Number(vb) : String(vb).toLowerCase();
+        d = na < nb ? -1 : na > nb ? 1 : 0;
+      }
+      return sortOrder === 'asc' ? d : -d;
+    })
+    .map((x) => x.m);
+
+  const handleSort = (f: SortField) => {
+    if (sortField === f) setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    else {
+      setSortField(f);
+      setSortOrder('asc');
+    }
+  };
+  const sortHead = (f: SortField, label: string) => (
+    <th onClick={() => handleSort(f)} className="px-3 py-2.5 cursor-pointer select-none hover:text-slate-900">
+      <span className="inline-flex items-center gap-1">
+        {label}
+        {sortField === f ? (sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-brand-600" /> : <ArrowDown className="w-3 h-3 text-brand-600" />) : <ArrowUpDown className="w-3 h-3 text-slate-300" />}
+      </span>
+    </th>
+  );
+
+  const ruleCounts = MAPPING_OPTIONS.reduce<Record<string, number>>((acc, o) => {
+    acc[o] = masterSavedMappings.filter((m) => m.mapping_type === o).length;
+    return acc;
+  }, {});
+
+  const filteredViews = viewOptions.filter((v) => !viewSearch.trim() || v.toLowerCase().includes(viewSearch.toLowerCase().trim()));
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {toast && <Toast type={toast.type} message={toast.msg} onClose={() => setToast(null)} />}
 
-      {/* Lock Status Warning Banner */}
       {isLocked && (
-        <div className="bg-amber-50 border border-amber-300 p-4 rounded-2xl flex items-center justify-between text-amber-900 shadow-sm">
-          <div className="flex items-center space-x-3">
-            <Lock className="w-5 h-5 text-amber-600 shrink-0" />
-            <div>
-              <h4 className="text-xs font-extrabold uppercase tracking-wide">Project Field Mappings Locked</h4>
-              <p className="text-[11px] font-medium text-amber-800 mt-0.5">
-                Admin has locked changes for project '{currentProject}'. Field mappings are view-only and cannot be committed.
-              </p>
-            </div>
-          </div>
-          <span className="px-2.5 py-1 text-[10px] font-extrabold bg-amber-200 text-amber-900 rounded-lg uppercase shrink-0">
-            🔒 Read Only
-          </span>
+        <div className="flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+          <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+          <p className="text-xs"><span className="font-semibold">Read only.</span> An admin has locked field mappings for this project and master.</p>
         </div>
       )}
 
-      {/* Header & Controls Card */}
-      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-extrabold text-slate-800 flex items-center">
-            <Layers className="w-5 h-5 mr-2 text-blue-600" />
-            Field Mapping Configuration
-          </h2>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Configure SAP target fields for <span className="font-bold text-slate-700">{selectedMaster}</span> view structures.
-          </p>
+      {/* Toolbar */}
+      <div className="card px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0"><Layers className="w-4 h-4" /></div>
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-slate-900 truncate">{selectedView || 'Field mapping'}</h2>
+            <p className="text-[11px] text-slate-500">
+              View {viewOptions.indexOf(selectedView) + 1} of {viewOptions.length} · {openConfigured}/{viewFields.length} fields set ·{' '}
+              <span className={mandatoryDone === mandatoryFields.length ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'}>
+                {mandatoryDone}/{mandatoryFields.length} mandatory ready
+              </span>
+            </p>
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={() => setShowSavedContext(!showSavedContext)}
-            className="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl transition-colors"
-          >
-            <Eye className="w-4 h-4 mr-1.5 text-slate-500" />
-            {showSavedContext ? 'Hide Context' : 'View Saved Mappings'}
+        <div className="flex flex-wrap items-center gap-2">
+          {dirty && <span className="chip bg-amber-50 text-amber-700 ring-1 ring-amber-200">{dirtyFields.size} unsaved change{dirtyFields.size > 1 ? 's' : ''}</span>}
+          <button onClick={() => setShowSaved((v) => !v)} className="btn-secondary">
+            {showSaved ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />} {showSaved ? 'Hide saved mappings' : 'All saved mappings'}
           </button>
-
-          <button
-            onClick={handleSaveAll}
-            disabled={saving || isLocked}
-            className="inline-flex items-center px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-1.5 animate-spin" />
-                Saving...
-              </>
-            ) : isLocked ? (
-              <>
-                <Lock className="w-4 h-4 mr-1.5" />
-                Mappings Locked
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4 mr-1.5" />
-                Save View Mappings
-              </>
-            )}
+          {dirty && <button onClick={discard} className="btn-ghost" disabled={saving}><Undo2 className="w-4 h-4" /> Discard</button>}
+          <button onClick={handleSave} disabled={saving || isLocked || !dirty} className="btn-primary">
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : isLocked ? <Lock className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+            {saving ? 'Saving…' : isLocked ? 'Locked' : 'Save view'}
           </button>
         </div>
       </div>
 
-      {/* Saved Mappings Audit & Analytics Hub */}
-      {showSavedContext && (
-        <div className="bg-slate-900 text-slate-100 p-5 rounded-2xl border border-slate-800 shadow-xl space-y-4">
-          {/* Top Banner / Metrics */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+      {/* Saved mappings across all views */}
+      {showSaved && (
+        <div className="card p-4 space-y-3 animate-fade-in">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <div className="flex items-center space-x-2">
-                <BarChart2 className="w-5 h-5 text-blue-400" />
-                <h3 className="text-sm font-extrabold tracking-wide uppercase text-white">
-                  Saved Mappings Analytics & Audit ({totalSavedCount} Fields Configured)
-                </h3>
-              </div>
-              <p className="text-xs text-slate-400 mt-1">
-                Real-time snapshot of saved target mappings for <span className="font-bold text-blue-300">{selectedMaster}</span> across all SAP views.
-              </p>
+              <h3 className="text-sm font-bold text-slate-900">Saved mappings · {masterSavedMappings.length} fields</h3>
+              <p className="text-[11px] text-slate-500">All views of {selectedMaster}, in XML order unless you sort by a column.</p>
             </div>
-
-            {/* Quick KPI Stat Chips */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl text-center">
-                <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Mandatory</span>
-                <span className="text-xs font-black text-rose-400">{mandatoryCount}</span>
-              </div>
-              <div className="bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl text-center">
-                <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">User Input</span>
-                <span className="text-xs font-black text-blue-400">{userInputCount}</span>
-              </div>
-              <div className="bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl text-center">
-                <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Fixed Value</span>
-                <span className="text-xs font-black text-purple-400">{fixedValCount}</span>
-              </div>
-              <div className="bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl text-center">
-                <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Default</span>
-                <span className="text-xs font-black text-slate-400">{blankCount}</span>
-              </div>
+            <div className="flex flex-wrap gap-1.5">
+              {MAPPING_OPTIONS.filter((o) => ruleCounts[o]).map((o) => (
+                <button key={o} onClick={() => setDrawerRuleFilter(drawerRuleFilter === o ? 'all' : o)}
+                  className={`chip ring-1 ${RULE_STYLE[o]} ${drawerRuleFilter === o ? 'ring-2 ring-brand-500' : ''}`}>
+                  {o} · {ruleCounts[o]}
+                </button>
+              ))}
             </div>
           </div>
-
-          {/* Drawer Filter Controls Toolbar */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center bg-slate-800/50 p-3 rounded-xl border border-slate-800">
-            {/* View Filter Dropdown (4 cols) */}
-            <div className="sm:col-span-4">
-              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                Filter by View
-              </label>
-              <select
-                value={drawerViewFilter}
-                onChange={(e) => setDrawerViewFilter(e.target.value)}
-                className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs font-medium text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="all">All SAP Views ({viewOptions.length})</option>
-                {viewOptions.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Rule Filter Dropdown (4 cols) */}
-            <div className="sm:col-span-4">
-              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                Filter by Rule
-              </label>
-              <select
-                value={drawerRuleFilter}
-                onChange={(e) => setDrawerRuleFilter(e.target.value)}
-                className="w-full px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs font-medium text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="all">All Mapping Rules</option>
-                {MAPPING_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Search Input (4 cols) */}
-            <div className="sm:col-span-4">
-              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                Search Saved Mappings
-              </label>
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Filter view, field name, value..."
-                  value={drawerSearch}
-                  onChange={(e) => setDrawerSearch(e.target.value)}
-                  className="w-full pl-8 pr-7 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-slate-500"
-                />
-                {drawerSearch && (
-                  <button
-                    onClick={() => setDrawerSearch('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select value={drawerViewFilter} onChange={(e) => setDrawerViewFilter(e.target.value)} className="input">
+              <option value="all">All views ({viewOptions.length})</option>
+              {viewOptions.map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+            <select value={drawerRuleFilter} onChange={(e) => setDrawerRuleFilter(e.target.value)} className="input">
+              <option value="all">All rules</option>
+              {MAPPING_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input value={drawerSearch} onChange={(e) => setDrawerSearch(e.target.value)} placeholder="Search view, field or value" className="input pl-8" />
             </div>
           </div>
-
-          {/* Interactive Sorted Table */}
-          {displayedSavedMappings.length === 0 ? (
-            <div className="py-8 text-center text-slate-400 italic bg-slate-800/40 rounded-xl border border-slate-800 text-xs">
-              No saved mappings match your selected filters.
-            </div>
+          {displayedSaved.length === 0 ? (
+            <p className="py-6 text-center text-xs text-slate-400">No saved mappings match these filters.</p>
           ) : (
-            <div className="max-h-72 overflow-y-auto border border-slate-800 rounded-xl bg-slate-950/80">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-900 sticky top-0 font-bold text-slate-300 border-b border-slate-800 uppercase text-[10px] tracking-wider">
+            <div className="max-h-80 overflow-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="sticky top-0 bg-slate-50 text-[11px] font-semibold text-slate-500 border-b border-slate-200">
                   <tr>
-                    <th
-                      onClick={() => handleSort('view_name')}
-                      className="p-2.5 cursor-pointer hover:text-white transition-colors"
-                    >
-                      <div className="flex items-center space-x-1">
-                        <span>SAP View</span>
-                        {sortField === 'view_name' ? (
-                          sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-400" /> : <ArrowDown className="w-3 h-3 text-blue-400" />
-                        ) : (
-                          <ArrowUpDown className="w-3 h-3 text-slate-600" />
-                        )}
-                      </div>
-                    </th>
-                    <th
-                      onClick={() => handleSort('field_name')}
-                      className="p-2.5 cursor-pointer hover:text-white transition-colors"
-                    >
-                      <div className="flex items-center space-x-1">
-                        <span>Field Name</span>
-                        {sortField === 'field_name' ? (
-                          sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-400" /> : <ArrowDown className="w-3 h-3 text-blue-400" />
-                        ) : (
-                          <ArrowUpDown className="w-3 h-3 text-slate-600" />
-                        )}
-                      </div>
-                    </th>
-                    <th
-                      onClick={() => handleSort('is_mandatory')}
-                      className="p-2.5 cursor-pointer hover:text-white transition-colors"
-                    >
-                      <div className="flex items-center space-x-1">
-                        <span>Requirement</span>
-                        {sortField === 'is_mandatory' ? (
-                          sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-400" /> : <ArrowDown className="w-3 h-3 text-blue-400" />
-                        ) : (
-                          <ArrowUpDown className="w-3 h-3 text-slate-600" />
-                        )}
-                      </div>
-                    </th>
-                    <th
-                      onClick={() => handleSort('mapping_type')}
-                      className="p-2.5 cursor-pointer hover:text-white transition-colors"
-                    >
-                      <div className="flex items-center space-x-1">
-                        <span>Mapping Rule</span>
-                        {sortField === 'mapping_type' ? (
-                          sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-400" /> : <ArrowDown className="w-3 h-3 text-blue-400" />
-                        ) : (
-                          <ArrowUpDown className="w-3 h-3 text-slate-600" />
-                        )}
-                      </div>
-                    </th>
-                    <th
-                      onClick={() => handleSort('fixed_value')}
-                      className="p-2.5 cursor-pointer hover:text-white transition-colors"
-                    >
-                      <div className="flex items-center space-x-1">
-                        <span>Configured Value</span>
-                        {sortField === 'fixed_value' ? (
-                          sortOrder === 'asc' ? <ArrowUp className="w-3 h-3 text-blue-400" /> : <ArrowDown className="w-3 h-3 text-blue-400" />
-                        ) : (
-                          <ArrowUpDown className="w-3 h-3 text-slate-600" />
-                        )}
-                      </div>
-                    </th>
-                    <th className="p-2.5 text-right">Action</th>
+                    {sortHead('xml', '#')}
+                    {sortHead('view_name', 'View')}
+                    {sortHead('field_name', 'Field')}
+                    {sortHead('is_mandatory', 'Required')}
+                    {sortHead('mapping_type', 'Rule')}
+                    {sortHead('fixed_value', 'Value')}
+                    <th className="px-3 py-2.5" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60 font-medium">
-                  {displayedSavedMappings.map((m, i) => (
-                    <tr key={i} className="hover:bg-slate-900/90 transition-colors group">
-                      <td className="p-2.5 text-slate-300 font-semibold">{m.view_name}</td>
-                      <td className="p-2.5 text-slate-100 font-mono">{m.field_name}</td>
-                      <td className="p-2.5">
-                        <StatusBadge type="mandatory" value={String(m.is_mandatory)} />
-                      </td>
-                      <td className="p-2.5">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                            m.mapping_type === 'Based on User Input'
-                              ? 'bg-blue-900/60 text-blue-300 border border-blue-700/50'
-                              : m.mapping_type === 'Fixed Values'
-                              ? 'bg-purple-900/60 text-purple-300 border border-purple-700/50'
-                              : 'bg-slate-800 text-slate-400 border border-slate-700'
-                          }`}
-                        >
-                          {m.mapping_type}
-                        </span>
-                      </td>
-                      <td className="p-2.5 font-mono text-[11px] text-amber-300">
-                        {m.fixed_value || <span className="text-slate-600 italic">-</span>}
-                      </td>
-                      <td className="p-2.5 text-right">
+                <tbody className="divide-y divide-slate-100">
+                  {displayedSaved.map((m, i) => (
+                    <tr key={m.id || i} className="group hover:bg-slate-50">
+                      <td className="px-3 py-2 text-slate-400 tabular-nums">{i + 1}</td>
+                      <td className="px-3 py-2 text-slate-600">{m.view_name}</td>
+                      <td className="px-3 py-2 font-mono text-slate-900">{m.field_name}</td>
+                      <td className="px-3 py-2">{m.is_mandatory ? <span className="chip bg-rose-50 text-rose-700">Mandatory</span> : <span className="text-slate-400">Optional</span>}</td>
+                      <td className="px-3 py-2"><span className={`chip ring-1 ${RULE_STYLE[m.mapping_type] || ''}`}>{m.mapping_type}</span></td>
+                      <td className="px-3 py-2 font-mono text-slate-700">{m.fixed_value || <span className="text-slate-300">–</span>}</td>
+                      <td className="px-3 py-2 text-right">
                         <button
                           onClick={() => {
-                            const match = viewOptions.find(
-                              (v) => v === m.view_name || getLegacyViewInfo(v)[0] === getLegacyViewInfo(m.view_name)[0]
-                            );
-                            if (match) {
-                              setSelectedView(match);
-                              setSearchTerm(m.field_name);
-                            }
+                            const match = viewOptions.find((v) => v === m.view_name || getLegacyViewInfo(v)[0] === getLegacyViewInfo(m.view_name)[0]);
+                            if (match) guard(() => openView(match, m.field_name));
                           }}
-                          className="opacity-0 group-hover:opacity-100 inline-flex items-center text-[11px] font-bold text-blue-400 hover:text-blue-300 transition-opacity"
-                          title="Jump to field in editor"
+                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 inline-flex items-center text-[11px] font-semibold text-brand-600 hover:text-brand-700"
                         >
-                          Edit Field <ChevronRight className="w-3 h-3 ml-0.5" />
+                          Edit <ChevronRight className="w-3 h-3" />
                         </button>
                       </td>
                     </tr>
@@ -607,200 +427,170 @@ export const FieldMappingTab: React.FC = () => {
         </div>
       )}
 
-      {/* View Selector & Search Row */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-          {/* View Selector (5 Cols) */}
-          <div className="md:col-span-5">
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-              Select SAP Structure / View
-            </label>
-            <select
-              value={selectedView}
-              onChange={(e) => {
-                setSelectedView(e.target.value);
-                setSearchTerm('');
-              }}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-            >
-              {viewOptions.map((view) => (
-                <option key={view} value={view}>
-                  {view}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Search Input Bar (5 Cols) */}
-          <div className="md:col-span-5">
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-              Search Field in View
-            </label>
+      <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-4 items-start">
+        {/* View list, in XML sheet order */}
+        <aside className="card p-2 lg:sticky lg:top-20 lg:max-h-[calc(100vh-7rem)] flex flex-col">
+          <div className="px-2 pt-1 pb-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">SAP views · XML order</p>
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search by field name or description (e.g. WERKS, Plant)..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all placeholder:text-slate-400"
-              />
-              {searchTerm && (
-                <button
-                  onClick={() => setSearchTerm('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full hover:bg-slate-200 transition-colors"
-                  title="Clear search"
-                >
-                  <X className="w-3.5 h-3.5" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input value={viewSearch} onChange={(e) => setViewSearch(e.target.value)} placeholder="Find a view" className="input pl-8 py-1.5" />
+            </div>
+          </div>
+          <nav className="overflow-y-auto space-y-0.5 pr-0.5" aria-label="SAP views">
+            {filteredViews.map((v) => {
+              const active = v === selectedView;
+              const st = active
+                ? { configured: openConfigured, total: viewFields.length, issues: openConfigured === 0 ? 0 : errorCount }
+                : savedViewStats[v];
+              const n = viewOptions.indexOf(v) + 1;
+              return (
+                <button key={v} onClick={() => changeView(v)} aria-current={active ? 'true' : undefined}
+                  className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors ${active ? 'bg-brand-50 ring-1 ring-brand-200' : 'hover:bg-slate-50'}`}>
+                  <span className={`w-5 h-5 shrink-0 rounded-md text-[10px] font-bold flex items-center justify-center ${active ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500'}`}>{n}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-xs ${active ? 'font-semibold text-brand-800' : 'text-slate-700'}`}>{v}</span>
+                    <span className="block h-1 mt-1 rounded-full bg-slate-100 overflow-hidden">
+                      <span className="block h-full bg-brand-500" style={{ width: `${st && st.total ? (st.configured / st.total) * 100 : 0}%` }} />
+                    </span>
+                  </span>
+                  {active && dirty ? (
+                    <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Unsaved changes" />
+                  ) : st?.issues ? (
+                    <span className="chip bg-rose-50 text-rose-600 px-1.5" title={`${st.issues} field(s) need attention`}>{st.issues}</span>
+                  ) : st?.configured ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  ) : null}
                 </button>
-              )}
-            </div>
-          </div>
+              );
+            })}
+          </nav>
+        </aside>
 
-          {/* Mandatory Checkbox (2 Cols) */}
-          <div className="md:col-span-2 flex items-end h-full pt-2 md:pt-0 justify-start md:justify-end">
-            <label className="inline-flex items-center cursor-pointer space-x-2 text-xs font-semibold text-slate-700 bg-slate-50 px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 transition-colors w-full justify-center md:w-auto">
-              <input
-                type="checkbox"
-                checked={filterMandatory}
-                onChange={(e) => setFilterMandatory(e.target.checked)}
-                className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
-              />
-              <Filter className="w-3.5 h-3.5 text-slate-500" />
-              <span className="whitespace-nowrap">Mandatory Only</span>
-            </label>
-          </div>
-        </div>
-
-        {/* Counter Badge / Active Filter status bar */}
-        {(searchTerm || filterMandatory) && (
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-medium">
-            <div className="flex items-center space-x-2">
-              <span className="bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
-                {activeFields.length} of {(schema[selectedView] || []).length} fields match
-              </span>
+        {/* Fields of the open view */}
+        <section className="card overflow-hidden">
+          <div className="flex flex-col md:flex-row md:items-center gap-2 px-4 py-3 border-b border-slate-200">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search fields in this view (e.g. WERKS, Plant)" className="input pl-9 pr-8" />
               {searchTerm && (
-                <span>
-                  Filter: "<span className="text-slate-800 font-semibold">{searchTerm}</span>"
-                </span>
+                <button onClick={() => setSearchTerm('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" aria-label="Clear search"><X className="w-3.5 h-3.5" /></button>
               )}
             </div>
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setFilterMandatory(false);
-              }}
-              className="text-xs text-blue-600 hover:text-blue-800 font-semibold hover:underline"
-            >
-              Reset Filters
-            </button>
+            <div className="flex gap-1.5">
+              <button onClick={() => setFilterMandatory((v) => !v)} className={filterMandatory ? 'btn-primary' : 'btn-secondary'}>
+                <ListFilter className="w-3.5 h-3.5" /> Mandatory only
+              </button>
+              <button onClick={() => setOnlyIssues((v) => !v)} disabled={!errorCount && !onlyIssues} className={onlyIssues ? 'btn-danger' : 'btn-secondary'}>
+                <AlertCircle className="w-3.5 h-3.5" /> Needs attention{errorCount ? ` (${errorCount})` : ''}
+              </button>
+            </div>
           </div>
-        )}
-      </div>
 
-      {/* Fields Mapping Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-100/90 text-slate-700 uppercase text-[11px] font-bold tracking-wider border-b border-slate-200">
-                <th className="py-3 px-4">SAP Field</th>
-                <th className="py-3 px-4">Description</th>
-                <th className="py-3 px-4">Data Type & Len</th>
-                <th className="py-3 px-4">Requirement</th>
-                <th className="py-3 px-4">Mapping Rule</th>
-                <th className="py-3 px-4">Fixed Value / User Field</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-500">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
-                    Loading view fields...
-                  </td>
-                </tr>
-              ) : activeFields.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400 space-y-2">
-                    <Search className="w-8 h-8 mx-auto text-slate-300 mb-1" />
-                    <p className="text-xs font-semibold text-slate-600">No fields match your search term "{searchTerm}"</p>
-                    <button
-                      onClick={() => {
-                        setSearchTerm('');
-                        setFilterMandatory(false);
-                      }}
-                      className="text-xs text-blue-600 hover:text-blue-800 font-bold underline"
-                    >
-                      Clear search filter
-                    </button>
-                  </td>
-                </tr>
-              ) : (
-                activeFields.map((field) => {
-                  const state = getFieldState(field);
+          {showErrors && errorCount > 0 && (
+            <div className="flex items-start gap-2 px-4 py-2.5 bg-rose-50 border-b border-rose-100 text-xs text-rose-700">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
+              <span>Not saved. {errorCount} field(s) need attention: mandatory fields cannot be left blank, and Fixed Values need a value.</span>
+            </div>
+          )}
 
-                  return (
-                    <tr key={field.field_name} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-800">
-                        {field.field_name}
-                      </td>
-                      <td className="py-3 px-4 font-medium text-slate-700">
-                        {field.description}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-slate-500 text-[11px]">
-                        {field.data_type} {field.length ? `(${field.length})` : ''}
-                      </td>
-                      <td className="py-3 px-4">
-                        <StatusBadge type="mandatory" value={String(field.is_mandatory)} />
-                      </td>
-                      <td className="py-3 px-4 min-w-[200px]">
-                        <select
-                          value={state.mappingType}
-                          onChange={(e) =>
-                            handleFieldChange(field, 'mappingType', e.target.value)
-                          }
-                          className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        >
-                          {MAPPING_OPTIONS.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3 px-4 min-w-[220px]">
-                        {state.mappingType === 'Fixed Values' ? (
-                          <input
-                            type="text"
-                            placeholder="Enter fixed value"
-                            value={state.fixedValue}
-                            onChange={(e) =>
-                              handleFieldChange(field, 'fixedValue', e.target.value)
-                            }
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          />
-                        ) : state.mappingType === 'Based on User Input' ? (
-                          <input
-                            type="text"
-                            placeholder="Source field name"
-                            value={state.sourceField}
-                            onChange={(e) =>
-                              handleFieldChange(field, 'sourceField', e.target.value)
-                            }
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          />
-                        ) : (
-                          <span className="text-slate-400 italic text-[11px]">- Automatic -</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[860px] text-left text-xs">
+              <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th className="pl-4 pr-2 py-2.5 w-10" title="Column position in the XML sheet">#</th>
+                  <th className="px-3 py-2.5">SAP field</th>
+                  {hasTypes && <th className="px-3 py-2.5 w-24">Type</th>}
+                  <th className="px-3 py-2.5 w-32">Required</th>
+                  <th className="px-3 py-2.5 w-[210px]">Mapping rule</th>
+                  <th className="px-3 py-2.5 w-[260px]">Fixed value / source field</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading ? (
+                  <tr><td colSpan={hasTypes ? 6 : 5} className="py-12 text-center text-slate-500"><Loader2 className="w-5 h-5 animate-spin mx-auto text-brand-600 mb-2" />Loading fields…</td></tr>
+                ) : activeFields.length === 0 ? (
+                  <tr>
+                    <td colSpan={hasTypes ? 6 : 5} className="py-12 text-center">
+                      <p className="text-xs text-slate-500">No fields match these filters.</p>
+                      <button onClick={() => { setSearchTerm(''); setFilterMandatory(false); setOnlyIssues(false); }} className="mt-1 text-xs font-semibold text-brand-600 hover:underline">Clear filters</button>
+                    </td>
+                  </tr>
+                ) : (
+                  activeFields.map(({ f: field, pos }) => {
+                    const s = stateOf(formState, field);
+                    const err = errors[field.field_name];
+                    const isDirty = dirtyFields.has(field.field_name);
+                    const showErr = Boolean(err) && (showErrors || isDirty);
+                    const autoKey = field.is_mandatory && isAutoKey(field);
+                    const noBlank = blankNotAllowed(field);
+                    const placeholder = noBlank && s.mappingType === 'Blank (Default)';
+                    return (
+                      <tr key={field.field_name} className={`transition-colors ${showErr ? 'bg-rose-50/60' : isDirty ? 'bg-amber-50/50' : 'hover:bg-slate-50/70'}`}>
+                        <td className={`pl-4 pr-2 py-2.5 tabular-nums text-slate-400 border-l-2 ${showErr ? 'border-rose-500' : isDirty ? 'border-amber-400' : 'border-transparent'}`}>{pos}</td>
+                        <td className="px-3 py-2.5">
+                          <div className="font-semibold text-slate-900">{field.description || field.field_name}</div>
+                          <div className="font-mono text-[11px] text-slate-400">{field.field_name}</div>
+                        </td>
+                        {hasTypes && <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">{field.data_type}{field.length ? ` (${field.length})` : ''}</td>}
+                        <td className="px-3 py-2.5">
+                          {autoKey ? (
+                            <span className="chip whitespace-nowrap bg-slate-100 text-slate-600" title="The XML engine fills the record key on every sheet"><KeyRound className="w-3 h-3" /> Key · auto</span>
+                          ) : field.is_mandatory ? (
+                            <span className="chip whitespace-nowrap bg-rose-50 text-rose-700">Mandatory</span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Optional</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <select
+                            value={placeholder ? '' : s.mappingType}
+                            onChange={(e) => handleFieldChange(field, 'mappingType', e.target.value)}
+                            disabled={isLocked}
+                            aria-invalid={showErr && noBlank}
+                            className={`input py-1.5 w-full min-w-[190px] text-xs ${showErr && noBlank && BLANK_RULES.includes(s.mappingType) ? 'border-rose-400 ring-2 ring-rose-100' : ''} ${s.mappingType === 'Blank (Default)' && !noBlank ? 'text-slate-400' : ''}`}
+                          >
+                            {placeholder && <option value="" disabled>Choose a rule…</option>}
+                            {MAPPING_OPTIONS.map((o) => {
+                              const blocked = noBlank && BLANK_RULES.includes(o);
+                              return <option key={o} value={o} disabled={blocked}>{o}{blocked ? ' (not for mandatory fields)' : ''}</option>;
+                            })}
+                          </select>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {s.mappingType === 'Fixed Values' ? (
+                            <input
+                              value={s.fixedValue}
+                              onChange={(e) => handleFieldChange(field, 'fixedValue', e.target.value)}
+                              placeholder="Value (required)"
+                              maxLength={255}
+                              disabled={isLocked}
+                              aria-invalid={showErr}
+                              className={`input py-1.5 text-xs font-mono ${showErr ? 'border-rose-400 ring-2 ring-rose-100' : ''}`}
+                            />
+                          ) : s.mappingType === 'Based on User Input' ? (
+                            <input
+                              value={s.sourceField}
+                              onChange={(e) => handleFieldChange(field, 'sourceField', e.target.value)}
+                              placeholder="Source column"
+                              disabled={isLocked}
+                              className="input py-1.5 text-xs font-mono"
+                            />
+                          ) : s.mappingType === 'Based on Fixed Rules' ? (
+                            <span className="text-[11px] text-slate-500">Value comes from the Fixed Rules tab</span>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">{autoKey ? 'Filled with the record key' : 'Left empty in the XML'}</span>
+                          )}
+                          {showErr && <p className="mt-1 text-[11px] font-medium text-rose-600">{err}</p>}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </div>
   );
