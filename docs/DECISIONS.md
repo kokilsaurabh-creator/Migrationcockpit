@@ -190,3 +190,21 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
   - brief failures (timeouts, 429/502/503/504) are retried twice;
   - answers are kept for 10 minutes, so a re-run does not ask SAP again. The cache lives in one server instance only.
 - **Last test result:** the last connection test per service (result, time, who) is stored and shown on SAP tenant settings, when the test used the saved settings. Database change: `db/migrations/003_sap_last_tests.sql` (one column, applied).
+
+## 10. BOM Master (27 Dec)
+
+- **New master, "BOM Master",** built like the other three:
+  - template `frontend/public/templates/Source data for Material BOM.xml` (the file you supplied);
+  - schema `frontend/src/data/bom_fields.json`, generated from that template the same way as the existing ones (checked against the Product template: same fields, order and flags);
+  - 10 views: BOM Header, BOM Item, BOM Subitem, Global and Local Dependency (plus description, documentation and sources), and Item and Header Document Assignment.
+- **Source file:** one row per BOM item. Header rows are taken once per material, plant, usage and alternative, because identical rows collapse.
+  - Key columns in the template: Material Number, Plant, BOM Usage, Alternative BOM, BOM Item Number, Item Category, BOM Component, Component Quantity.
+  - Fixed Rules conditions and `*` wildcards: Plant and BOM Usage.
+- **Item ID:** filled automatically when left blank, from the BOM Item Number, or else 0010, 0020 … per BOM. The same ID goes to the item's subitem and dependency rows. Material Number and Item ID are not flagged as blank mandatory fields.
+- **Checks in the file:** the same item number with a different component or quantity, and a material used as its own component. Identical rows are flagged too. Name and street wrapping does not apply.
+- **SAP checks** use the project's Material communication user:
+  - duplicates: does a BOM already exist for the material, plant, usage and alternative (`API_BILL_OF_MATERIAL_SRV;v=0002`, `MaterialBOM`);
+  - plant check: `API_PLANT_SRV`.
+  - Leaving out a duplicate drops every item of that BOM.
+- **Access:** admins see BOM Master in every project. Users need it granted under Permissions.
+- **No database change.** Master names are free text.

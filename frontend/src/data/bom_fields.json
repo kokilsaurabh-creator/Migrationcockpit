@@ -1,0 +1,995 @@
+{
+  "BOM Header": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DATUV",
+      "description": "Valid-From Date",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLST",
+      "description": "BOM Status",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "AENNR",
+      "description": "Change Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BMENG",
+      "description": "Base Quantity",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "BASE_UNIT",
+      "description": "Base Unit of Measure for BOM(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BOM_TEXT",
+      "description": "BOM Description",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BOM_LTEXT",
+      "description": "BOM Description Long Text",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ALT_TEXT",
+      "description": "Alternative Text",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ALT_LTEXT",
+      "description": "BOM Alternative Long Text",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LABOR",
+      "description": "Laboratory/Design Office",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CADKZ",
+      "description": "Indicator: CAD",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    }
+  ],
+  "BOM Item": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ITMID",
+      "description": "Item ID",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ITM_IDENT_EXT",
+      "description": "Indicator: Internal Item Identification",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "POSNR",
+      "description": "BOM Item Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "POSTP",
+      "description": "Item Category",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "IDNRK",
+      "description": "BOM Component",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SORTF",
+      "description": "Sort String",
+      "data_type": "Text",
+      "length": "10",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KLART",
+      "description": "Class Type",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CLASS",
+      "description": "Class",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "POTPR",
+      "description": "Resulting Item Category",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MENGE",
+      "description": "Component Quantity",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "COMP_UNIT",
+      "description": "Component Unit of Measure(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "FMENG",
+      "description": "Indicator: Fixed Quantity",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "AVOAU",
+      "description": "Operation Scrap",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "AUSCH",
+      "description": "Component Scrap in Percent",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "NETAU",
+      "description": "Indicator: Net Scrap",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STKKZ",
+      "description": "Indicator: PM Assembly",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KZKUP",
+      "description": "Indicator: Co-Product",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "REKRS",
+      "description": "Indicator: Recursiveness Allowed",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ALPGR",
+      "description": "Alternative Item: Group",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ALPRF",
+      "description": "Alternative Item: Ranking Order",
+      "data_type": "Number",
+      "length": "2",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ALPST",
+      "description": "Alternative Item: Strategy",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EWAHR",
+      "description": "Alternative Item: Usage Probability",
+      "data_type": "Number",
+      "length": "3",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "NLFZT",
+      "description": "Lead-Time Offset",
+      "data_type": "Number",
+      "length": "3",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "NLFZV",
+      "description": "Lead-Time Offset for Operation",
+      "data_type": "Number",
+      "length": "3",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "NLFMV",
+      "description": "Unit for Lead-Time Offset for Operation",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "DSPST",
+      "description": "Explosion Type",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SPPROCTYPE",
+      "description": "Special Procurement",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "POTX1",
+      "description": "BOM Item Text (Line 1)",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "POTX2",
+      "description": "BOM Item Text (Line 2)",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TDLINE",
+      "description": "BOM Item Long Text",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SANKA",
+      "description": "Indicator: Relevancy to Costing",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ERSKZ",
+      "description": "Indicator: Spare Part",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "RVREL",
+      "description": "Indicator: Item Relevant to Sales",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SANKO",
+      "description": "Indicator: Item Relevant to Engineering",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SANFE",
+      "description": "Indicator: Item Relevant to Production",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SANIN",
+      "description": "Indicator: Item Relevant to Plant Maint.",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BEIKZ",
+      "description": "Indicator: Material Provision",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SCHGT",
+      "description": "Indicator: Bulk Material",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LGORT",
+      "description": "Issue Location for Production Order",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PRVBE",
+      "description": "Production Supply Area",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VSI_SIZE1",
+      "description": "Size 1",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VSI_SIZE2",
+      "description": "Size 2",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VSI_SIZE3",
+      "description": "Size 3",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VSI_SZUNIT",
+      "description": "Size Unit",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VSI_FORMUL",
+      "description": "Formula Key",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VSI_NO",
+      "description": "Number of Variable-Size Items",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VSI_QTY",
+      "description": "Quantity of Variable-Size Item",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EKORG",
+      "description": "Purchasing Organization",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EKGRP",
+      "description": "Purchasing Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PREIS",
+      "description": "Price",
+      "data_type": "Number",
+      "length": "11",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "WAERS",
+      "description": "Currency (ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PEINH",
+      "description": "Price Unit",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SAKTO",
+      "description": "Cost Element",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MATKL",
+      "description": "Material Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LIFNR",
+      "description": "Account Number of Supplier",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    }
+  ],
+  "BOM Subitem": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ITMID",
+      "description": "Item ID",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "UPOSZ",
+      "description": "Subitem Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "EBORT",
+      "description": "Installation Point",
+      "data_type": "Text",
+      "length": "20",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "UPMNG",
+      "description": "Sub-Item Quantity",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "UPTXT",
+      "description": "Subitem Text",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    }
+  ],
+  "Global Dependency": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ITMID",
+      "description": "Item ID",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNNAM_INT",
+      "description": "Name of Global Dependency",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KNSRT",
+      "description": "Counter for Sorting Object Allocations",
+      "data_type": "Number",
+      "length": "4",
+      "is_mandatory": false
+    }
+  ],
+  "Local Dependency": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ITMID",
+      "description": "Item ID",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNNAM_EXT",
+      "description": "Name of Local Dependency",
+      "data_type": "Text",
+      "length": "30",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNART",
+      "description": "Dependency Type",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KNSTA",
+      "description": "Dependency Status",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KNSRT",
+      "description": "Counter for Sorting Object Allocations",
+      "data_type": "Number",
+      "length": "4",
+      "is_mandatory": false
+    }
+  ],
+  "Local Dependency Description": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ITMID",
+      "description": "Item ID",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNNAM_EXT",
+      "description": "Name of Local Dependency",
+      "data_type": "Text",
+      "length": "30",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "SPRAS",
+      "description": "Language Key",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNKTX",
+      "description": "Dependency Description",
+      "data_type": "Text",
+      "length": "30",
+      "is_mandatory": false
+    }
+  ],
+  "Documentation of Dependency": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ITMID",
+      "description": "Item ID",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNNAM_EXT",
+      "description": "Name of Local Dependency",
+      "data_type": "Text",
+      "length": "30",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "SPRAS",
+      "description": "Language Key",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "TDLINE",
+      "description": "Text Line",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    }
+  ],
+  "Sources of Local Dependency": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ITMID",
+      "description": "Item ID",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNNAM_EXT",
+      "description": "Name of Local Dependency",
+      "data_type": "Text",
+      "length": "30",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DEP_SOURCE",
+      "description": "Source Code of Object Dependency",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    }
+  ],
+  "BOM Item Document Assignment": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ITMID",
+      "description": "Item ID",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DOKAR",
+      "description": "Document Type",
+      "data_type": "Text",
+      "length": "20",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DOKNR",
+      "description": "Document Number",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DOKVR",
+      "description": "Document Version",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DOKTL",
+      "description": "Document Part",
+      "data_type": "Text",
+      "length": "3",
+      "is_mandatory": true
+    }
+  ],
+  "BOM Header Document Assignment": [
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Plant",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAL",
+      "description": "Alternative BOM",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DOKAR",
+      "description": "Document Type",
+      "data_type": "Text",
+      "length": "20",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DOKNR",
+      "description": "Document Number",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DOKVR",
+      "description": "Document Version",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DOKTL",
+      "description": "Document Part",
+      "data_type": "Text",
+      "length": "3",
+      "is_mandatory": true
+    }
+  ]
+}

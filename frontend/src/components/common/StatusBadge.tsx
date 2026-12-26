@@ -26,6 +26,8 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ type = 'status', value
       colorClasses = 'bg-indigo-50 text-indigo-700 border-indigo-300';
     } else if (value === 'Customer Master') {
       colorClasses = 'bg-amber-50 text-amber-700 border-amber-300';
+    } else if (value === 'BOM Master') {
+      colorClasses = 'bg-orange-50 text-orange-700 border-orange-300';
     }
     return (
       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${colorClasses} ${className}`}>

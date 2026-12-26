@@ -478,6 +478,30 @@ export async function generateXmlPayload(
     finalSapData[sheetName] = finalSapData[sheetName].map((row) => applySmartTextWrappingToRecord(row, masterType));
   }
 
+  // 4.2. BOM: Item ID links an item to its subitems and dependencies. When the source leaves it blank, use the
+  // BOM Item Number, or a running number within the BOM, so every sheet of the same source row gets the same ID.
+  if (masterType === 'BOM Master') {
+    const pick = (r: Record<string, string>, ...keys: string[]) => keys.map((k) => String(r[k] ?? '').trim()).find(Boolean) || '';
+    const counters = new Map<string, number>();
+    const idBySource = new Map<string, string>();
+    for (const sheetName of Object.keys(finalSapData)) {
+      if (!(schema[sheetName] || []).some((f) => f.field_name === 'ITMID')) continue;
+      finalSapData[sheetName] = finalSapData[sheetName].map((row, i) => {
+        if (pick(row, 'Item ID', 'ITMID')) return row;
+        const bomKey = ['Material Number', 'Plant', 'BOM Usage', 'Alternative BOM'].map((k) => pick(row, k)).join('|');
+        const srcKey = `${i}|${bomKey}`;
+        let id = idBySource.get(srcKey) || pick(row, 'BOM Item Number', 'POSNR');
+        if (!id) {
+          const n = (counters.get(bomKey) || 0) + 1;
+          counters.set(bomKey, n);
+          id = String(n * 10).padStart(4, '0');
+        }
+        idBySource.set(srcKey, id);
+        return { ...row, 'Item ID': id, ITMID: id };
+      });
+    }
+  }
+
   // 4.5. Wildcard '*' Storage Location Expansion for Plant Data / Store Location sheet
   if (masterType === 'Material Master' && plantSLocMappings.length > 0) {
     for (const sheetName of Object.keys(finalSapData)) {

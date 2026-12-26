@@ -16,7 +16,8 @@ export const PermissionManager: React.FC = () => {
   const [selectedModules, setSelectedModules] = useState<MasterType[]>([
     'Material Master',
     'Vendor Master',
-    'Customer Master'
+    'Customer Master',
+    'BOM Master'
   ]);
 
   const [permissions, setPermissions] = useState<UserPermission[]>([]);
@@ -150,7 +151,7 @@ export const PermissionManager: React.FC = () => {
                   Master Data Modules
                 </label>
                 <div className="space-y-1.5 p-2 bg-slate-50 border border-slate-300 rounded-lg">
-                  {(['Material Master', 'Vendor Master', 'Customer Master'] as MasterType[]).map((m) => (
+                  {(['Material Master', 'Vendor Master', 'Customer Master', 'BOM Master'] as MasterType[]).map((m) => (
                     <label key={m} className="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
                       <input
                         type="checkbox"

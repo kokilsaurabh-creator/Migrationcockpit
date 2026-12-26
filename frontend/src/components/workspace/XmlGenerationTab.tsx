@@ -440,6 +440,7 @@ export const XmlGenerationTab: React.FC = () => {
   const wildcardInfo =
     selectedMaster === 'Material Master' ? 'Plant & Distribution Channel'
       : selectedMaster === 'Customer Master' ? 'Distribution Channel & Division'
+      : selectedMaster === 'BOM Master' ? 'Plant & BOM Usage'
       : 'Purchasing Organization & Company Code';
 
   if (loading) {
@@ -471,8 +472,10 @@ export const XmlGenerationTab: React.FC = () => {
           onProceed={(allowedSapIds: string[]) => {
             setShowDuplicateModal(false);
             const allowedSet = new Set(allowedSapIds.map((id) => id.trim().toUpperCase()));
+            const bomId = (rec: Record<string, any>) => [['Material Number', 'MATNR'], ['Plant', 'WERKS'], ['BOM Usage', 'STLAN'], ['Alternative BOM', 'STLAL']]
+              .map((ks) => String(rec[ks[0]] ?? rec[ks[1]] ?? '').trim()).join(' / ').toUpperCase();
             const filtered = uploadedRecords.filter((rec) => {
-              const recId = String(
+              const recId = selectedMaster === 'BOM Master' ? bomId(rec) : String(
                 rec.Product || rec.MATNR || rec['Product Number'] || rec.Product_Number || rec.Material_Code ||
                 rec['Material Code'] || rec.Material || rec.GSTIN || rec.STCD3 || rec.Name1 || ''
               ).trim().toUpperCase();

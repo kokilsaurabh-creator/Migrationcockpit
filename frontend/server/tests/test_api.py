@@ -96,7 +96,7 @@ def test_admin_sees_migration_projects_user_sees_permissions(client, repo):
     listed = client.get("/api/projects", headers=admin).json()
     assert {p["project_name"] for p in listed} == {"PROJ_A", "PROJ_B"}
     # Admins open all three masters of every project, as in the original app.
-    assert all(p["masters"] == ["Material Master", "Vendor Master", "Customer Master"] for p in listed)
+    assert all(p["masters"] == ["Material Master", "Vendor Master", "Customer Master", "BOM Master"] for p in listed)
     grant(client, admin, repo)
     user = login(client, "tester", "User1234")
     assert client.get("/api/projects", headers=user).json() == [
@@ -168,7 +168,7 @@ def test_lock_blocks_every_change_server_side(client, repo):
     assert lock["rule_data"] == {"Customer Master": True}
     client.post("/api/admin/locks", headers=admin, json={"project_name": "PROJ_A", "locked": False})
     assert client.put(f"{base}/rules", headers=user, json={"rules": []}).status_code == 200
-    assert lock["rule_data"] == {"Customer Master": False, "Material Master": False, "Vendor Master": False}
+    assert lock["rule_data"] == {"Customer Master": False, "Material Master": False, "Vendor Master": False, "BOM Master": False}
 
 
 # --- rules ------------------------------------------------------------------------------
@@ -338,3 +338,21 @@ def test_query_odata_retries_then_caches(monkeypatch):
     r1 = sap.query_odata("https://x/A", "u", "p", client=C(), cache=True)
     r2 = sap.query_odata("https://x/A", "u", "p", client=C(), cache=True)
     assert r1["success"] and r2 == r1 and C.n == 2
+
+
+def test_bom_master_schema_and_sap_lookup(client, repo, monkeypatch):
+    from server import schema
+    assert "BOM Item" in schema.load_schema("BOM Master")
+    admin = login(client, "admin", "Adm1n-Test-Only")
+    client.put("/api/admin/sap-tenants", headers=admin, json={"project_name": "PROJ_A", "base_url": "https://sap.example.com",
+               "bp_comm_user": "U", "bp_password": "P", "material_comm_user": "M", "material_password": "Q"})
+    seen = []
+
+    def fake(url, user, password, params=None, **kw):
+        seen.append((url, user, params["$filter"]))
+        return {"success": True, "status_code": 200, "data": [{"Material": "FG1"}]}
+    monkeypatch.setattr(sap, "query_odata", fake)
+    rec = {"Material Number": "FG1", "Plant": "1000", "BOM Usage": "1", "Alternative BOM": "01"}
+    out = client.post("/api/ws/PROJ_A/BOM%20Master/duplicates", headers=admin, json={"records": [rec]}).json()
+    assert out["results"][0][0]["sap_id"] == "FG1 / 1000 / 1 / 01"
+    assert "MaterialBOM" in seen[0][0] and seen[0][1] == "M" and "Plant eq '1000'" in seen[0][2]

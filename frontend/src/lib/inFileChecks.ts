@@ -11,7 +11,7 @@ export function findInFileDuplicates(records: Record<string, any>[], master: Mas
   if (!records.length) return [];
   const headers = Array.from(new Set(records.flatMap((r) => Object.keys(r))));
   const key = MASTER_CONFIGS[master].primaryKey;
-  const nameCol = master === 'Material Master'
+  const nameCol = master === 'BOM Master' ? undefined : master === 'Material Master'
     ? findCol(headers, [/^product description$/i, /^maktx$/i, /description/i])
     : findCol(headers, [/^name$/i, /^(customer|supplier|vendor) name$/i, /^name_?(org)?1$/i]);
   const groups: InFileGroup[] = [];
@@ -32,13 +32,21 @@ export function findInFileDuplicates(records: Record<string, any>[], master: Mas
   collect('Identical rows', (r) => headers.map((h) => norm(r[h])).join('\u0001'));
   // Same key, different name/description: likely a typo or two records sharing a number.
   if (nameCol) collect(`Same ${key}, different ${nameCol}`, (r) => norm(r[key]), (r) => norm(r[nameCol]));
-  if (master !== 'Material Master') {
+  if (master === 'Customer Master' || master === 'Vendor Master') {
     const gst = findCol(headers, [/gst/i, /^stcd3$/i, /tax number 3/i]);
     const pan = findCol(headers, [/\bpan\b/i, /^j_1ipanno$/i]);
     // The same tax number on different records means one business partner was entered twice.
     if (gst) collect(`Same ${gst} on different records`, (r) => norm(r[gst]), (r) => norm(r[key]));
     if (pan) collect(`Same ${pan} on different records`, (r) => norm(r[pan]), (r) => norm(r[key]));
     if (nameCol) collect(`Same ${nameCol} on different records`, (r) => norm(r[nameCol]).replace(/[^A-Z0-9]/g, ''), (r) => norm(r[key]));
+  }
+  if (master === 'BOM Master') {
+    const val = (r: Record<string, any>, ...ks: string[]) => ks.map((k) => norm(r[k])).find(Boolean) || '';
+    collect('Same BOM item number with a different component or quantity',
+      (r) => { const pos = val(r, 'BOM Item Number', 'POSNR'); return pos ? [val(r, 'Material Number', 'MATNR'), val(r, 'Plant', 'WERKS'), val(r, 'BOM Usage', 'STLAN'), val(r, 'Alternative BOM', 'STLAL'), pos].join(' / ') : ''; },
+      (r) => [val(r, 'BOM Component', 'IDNRK'), val(r, 'Component Quantity', 'MENGE')].join('|'));
+    collect('Material used as its own component',
+      (r) => { const m = val(r, 'Material Number', 'MATNR'); return m && m === val(r, 'BOM Component', 'IDNRK') ? m : ''; });
   }
   return groups;
 }

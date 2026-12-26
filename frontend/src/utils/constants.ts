@@ -45,6 +45,23 @@ export const MASTER_CONFIGS: Record<MasterType, MasterConfig> = {
     badgeColor: 'text-indigo-700 border-indigo-300 bg-indigo-50',
     badgeBg: 'bg-indigo-600'
   },
+  'BOM Master': {
+    baseColumns: [
+      'Material Number',
+      'Plant',
+      'BOM Usage',
+      'Alternative BOM',
+      'BOM Item Number',
+      'Item Category',
+      'BOM Component',
+      'Component Quantity'
+    ],
+    ruleKeys: ['Plant', 'BOM Usage'],
+    primaryKey: 'Material Number',
+    xmlTemplateFile: 'Source data for Material BOM.xml',
+    badgeColor: 'text-orange-700 border-orange-300 bg-orange-50',
+    badgeBg: 'bg-orange-600'
+  },
   'Customer Master': {
     baseColumns: [
       'Customer Number',

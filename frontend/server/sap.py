@@ -272,6 +272,36 @@ def bp_matches(cfg: dict, secret: str, payload: dict, client: httpx.Client) -> l
     return matches
 
 
+BOM_ODATA_PATH = "/sap/opu/odata/sap/API_BILL_OF_MATERIAL_SRV;v=0002"
+
+
+def bom_matches(cfg: dict, secret: str, payload: dict, client: httpx.Client) -> list[dict]:
+    """A BOM already exists in SAP for the same material, plant, usage and alternative."""
+    user, base = cfg.get("material_comm_user") or "", (cfg.get("base_url") or "").rstrip("/")
+    if not user or not base:
+        raise SapNotConfigured("The Material communication user or SAP URL is not set for this project.")
+    password = decrypt(cfg.get("material_password_enc") or "", secret)
+    mat = _first(payload, "Material Number", "MATNR", "Material")
+    if not mat:
+        return []
+    conds = [f"Material eq '{odata_quote(mat)}'"]
+    parts = [mat]
+    for label, prop in (("Plant", "Plant"), ("BOM Usage", "BillOfMaterialVariantUsage"), ("Alternative BOM", "BillOfMaterialVariant")):
+        v = _first(payload, label, {"Plant": "WERKS", "BOM Usage": "STLAN", "Alternative BOM": "STLAL"}[label])
+        parts.append(v)
+        if v:
+            conds.append(f"{prop} eq '{odata_quote(v)}'")
+    # Same format as the browser builds for a source row, so "leave out" drops every item of that BOM.
+    sap_id = " / ".join(parts)
+    res = query_odata(f"{base}{BOM_ODATA_PATH}/MaterialBOM", user, password, client=client, cache=True,
+                      params={"$filter": " and ".join(conds), "$top": "5", "$format": "json"})
+    out = []
+    for rec in (res["data"] if res["success"] else [])[:1]:
+        out.append(_match(sap_id, rec.get("BillOfMaterialHeaderText") or mat, "HARD",
+                          "BOM already exists in SAP for this material, plant, usage and alternative", 1.0, rec))
+    return out
+
+
 def check_duplicates(cfg: dict | None, secret: str, master: str, records: list[dict],
                      client: httpx.Client | None = None) -> dict:
     """Checks a batch of source records. Raises SapNotConfigured when there's nothing to query."""
@@ -280,7 +310,7 @@ def check_duplicates(cfg: dict | None, secret: str, master: str, records: list[d
     own = client is None
     client = client or httpx.Client(timeout=12.0)
     try:
-        match = material_matches if master == "Material Master" else bp_matches
+        match = {"Material Master": material_matches, "BOM Master": bom_matches}.get(master, bp_matches)
         # Several records at a time; SAP still sees at most 5 requests from us at once.
         with ThreadPoolExecutor(max_workers=5) as pool:
             results = list(pool.map(lambda rec: match(cfg, secret, rec, client), records))
@@ -307,7 +337,7 @@ def check_codes(cfg: dict | None, secret: str, master: str, codes: dict[str, lis
     """For each kind, which codes SAP does not know. A kind SAP can't answer for is reported as not checked."""
     if not cfg:
         raise SapNotConfigured("No SAP tenant is configured for this project. An admin can add one under Admin > SAP Tenant.")
-    prefix = "material" if master == "Material Master" else "bp"
+    prefix = "material" if master in ("Material Master", "BOM Master") else "bp"
     user, base = cfg.get(f"{prefix}_comm_user") or "", (cfg.get("base_url") or "").rstrip("/")
     if not user or not base:
         raise SapNotConfigured("The communication user or SAP URL is not set for this project.")

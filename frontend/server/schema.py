@@ -13,12 +13,13 @@ from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "src" / "data"
 
-MASTERS = ("Material Master", "Vendor Master", "Customer Master")
+MASTERS = ("Material Master", "Vendor Master", "Customer Master", "BOM Master")
 _FILES = {"Material Master": "material_fields.json", "Vendor Master": "vendor_fields.json",
-          "Customer Master": "customer_fields.json"}
+          "Customer Master": "customer_fields.json", "BOM Master": "bom_fields.json"}
 
 # MASTER_CONFIGS in frontend/src/utils/constants.ts (only what the server needs)
 RULE_KEYS = {
+    "BOM Master": ["Plant", "BOM Usage"],
     "Material Master": ["Product Type", "Product Group", "Plant", "Sales Organization", "Distribution Channel"],
     "Vendor Master": ["BP Grouping", "Account Group", "BP Type", "Purchasing Organization", "Company Code"],
     "Customer Master": ["BP Grouping", "Customer Account Group", "BP Type", "Company Code", "Sales Organization",
@@ -26,6 +27,7 @@ RULE_KEYS = {
 }
 
 _CUSTOM_KEYS = {
+    "BOM Master": ['plant', 'werks', 'bomusage', 'stlan'],
     "Material Master": ['producttype', 'productgroup', 'plant', 'salesorganization', 'distributionchannel',
                         'valuationclass', 'valuationcategory', 'division', 'accountassignmentgroup', 'profitcenter',
                         'indicatorbatchmanagementreq', 'indicatorbatchmanagementrequired', 'bklas', 'bwtty', 'spart',
