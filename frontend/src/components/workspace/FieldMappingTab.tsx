@@ -25,7 +25,7 @@ const BLANK_RULES: MappingType[] = ['Blank (Default)', 'Keep Blank'];
 const AUTO_KEY_NAMES = new Set(['product number', 'product', 'matnr', 'customer number', 'kunnr', 'supplier number', 'vendor code', 'lifnr']);
 const isAutoKey = (f: SchemaField) =>
   AUTO_KEY_NAMES.has((f.description || '').trim().toLowerCase()) || AUTO_KEY_NAMES.has((f.field_name || '').trim().toLowerCase());
-const blankNotAllowed = (f: SchemaField) => f.is_mandatory && !isAutoKey(f);
+const mandatoryNotAuto = (f: SchemaField) => f.is_mandatory && !isAutoKey(f);
 
 const RULE_STYLE: Record<string, string> = {
   'Based on User Input': 'bg-sky-50 text-sky-700 ring-sky-200',
@@ -68,15 +68,16 @@ function buildViewState(mappings: FieldMapping[], view: string, viewFields: Sche
 const stateOf = (state: Record<string, FieldState>, f: SchemaField): FieldState =>
   state[f.field_name] || (f.description ? state[f.description] : undefined) || BLANK;
 
-/** Problems that block saving, keyed by technical field name. */
-function validateView(fields: SchemaField[], state: Record<string, FieldState>): Record<string, string> {
+/** Errors block saving (Fixed Values without a value); warnings do not (mandatory fields left blank). */
+function validateView(fields: SchemaField[], state: Record<string, FieldState>) {
   const errors: Record<string, string> = {};
+  const warnings: Record<string, string> = {};
   fields.forEach((f) => {
     const s = stateOf(state, f);
     if (s.mappingType === 'Fixed Values' && !s.fixedValue.trim()) errors[f.field_name] = 'Enter the fixed value.';
-    else if (blankNotAllowed(f) && BLANK_RULES.includes(s.mappingType)) errors[f.field_name] = 'Mandatory field: choose how it is filled.';
+    else if (mandatoryNotAuto(f) && BLANK_RULES.includes(s.mappingType)) warnings[f.field_name] = 'Mandatory field is blank: SAP may reject the record.';
   });
-  return errors;
+  return { errors, warnings };
 }
 
 export const FieldMappingTab: React.FC = () => {
@@ -169,22 +170,25 @@ export const FieldMappingTab: React.FC = () => {
       const st = buildViewState(savedMappings, v, fields, selectedMaster);
       const configured = fields.filter((f) => stateOf(st, f).mappingType !== 'Blank (Default)').length;
       // A view nobody has started is not flagged; a started view with gaps is.
-      const issues = configured === 0 ? 0 : Object.keys(validateView(fields, st)).length;
+      const r = validateView(fields, st);
+      const issues = configured === 0 ? 0 : Object.keys(r.errors).length + Object.keys(r.warnings).length;
       out[v] = { configured, total: fields.length, issues };
     });
     return out;
   }, [viewOptions, schema, savedMappings, selectedMaster]);
 
-  const errors = useMemo(() => validateView(viewFields, formState), [viewFields, formState]);
+  const { errors, warnings } = useMemo(() => validateView(viewFields, formState), [viewFields, formState]);
   const errorCount = Object.keys(errors).length;
+  const warningCount = Object.keys(warnings).length;
+  const issueCount = errorCount + warningCount;
   const mandatoryFields = viewFields.filter((f) => f.is_mandatory);
-  const mandatoryDone = mandatoryFields.filter((f) => !errors[f.field_name]).length;
+  const mandatoryDone = mandatoryFields.filter((f) => !errors[f.field_name] && !warnings[f.field_name]).length;
   const openConfigured = viewFields.filter((f) => stateOf(formState, f).mappingType !== 'Blank (Default)').length;
 
   const activeFields = viewFields
     .map((f, i) => ({ f, pos: i + 1 }))
     .filter(({ f }) => !filterMandatory || f.is_mandatory)
-    .filter(({ f }) => !onlyIssues || errors[f.field_name])
+    .filter(({ f }) => !onlyIssues || errors[f.field_name] || warnings[f.field_name])
     .filter(({ f }) => {
       const term = searchTerm.toLowerCase().trim();
       if (!term) return true;
@@ -242,7 +246,10 @@ export const FieldMappingTab: React.FC = () => {
     const result = await saveMappingsBatch(currentProject, selectedView, items, selectedMaster);
     setSaving(false);
     if (result.count > 0) {
-      setToast({ type: 'success', msg: `Saved ${result.count} field(s) in ${selectedView}.` });
+      setToast({
+        type: 'success',
+        msg: `Saved ${result.count} field(s) in ${selectedView}.${warningCount ? ` Note: ${warningCount} mandatory field(s) in this view are still blank.` : ''}`
+      });
       setDirtyFields(new Set());
       setUnsavedChanges(null);
       reload();
@@ -441,7 +448,7 @@ export const FieldMappingTab: React.FC = () => {
             {filteredViews.map((v) => {
               const active = v === selectedView;
               const st = active
-                ? { configured: openConfigured, total: viewFields.length, issues: openConfigured === 0 ? 0 : errorCount }
+                ? { configured: openConfigured, total: viewFields.length, issues: openConfigured === 0 ? 0 : issueCount }
                 : savedViewStats[v];
               const n = viewOptions.indexOf(v) + 1;
               return (
@@ -457,7 +464,7 @@ export const FieldMappingTab: React.FC = () => {
                   {active && dirty ? (
                     <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Unsaved changes" />
                   ) : st?.issues ? (
-                    <span className="chip bg-rose-50 text-rose-600 px-1.5" title={`${st.issues} field(s) need attention`}>{st.issues}</span>
+                    <span className="chip bg-amber-50 text-amber-700 px-1.5" title={`${st.issues} field(s) need attention`}>{st.issues}</span>
                   ) : st?.configured ? (
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                   ) : null}
@@ -481,8 +488,8 @@ export const FieldMappingTab: React.FC = () => {
               <button onClick={() => setFilterMandatory((v) => !v)} className={filterMandatory ? 'btn-primary' : 'btn-secondary'}>
                 <ListFilter className="w-3.5 h-3.5" /> Mandatory only
               </button>
-              <button onClick={() => setOnlyIssues((v) => !v)} disabled={!errorCount && !onlyIssues} className={onlyIssues ? 'btn-danger' : 'btn-secondary'}>
-                <AlertCircle className="w-3.5 h-3.5" /> Needs attention{errorCount ? ` (${errorCount})` : ''}
+              <button onClick={() => setOnlyIssues((v) => !v)} disabled={!issueCount && !onlyIssues} className={onlyIssues ? 'btn-primary' : 'btn-secondary'}>
+                <AlertCircle className="w-3.5 h-3.5" /> Needs attention{issueCount ? ` (${issueCount})` : ''}
               </button>
             </div>
           </div>
@@ -490,7 +497,7 @@ export const FieldMappingTab: React.FC = () => {
           {showErrors && errorCount > 0 && (
             <div className="flex items-start gap-2 px-4 py-2.5 bg-rose-50 border-b border-rose-100 text-xs text-rose-700">
               <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
-              <span>Not saved. {errorCount} field(s) need attention: mandatory fields cannot be left blank, and Fixed Values need a value.</span>
+              <span>Not saved. {errorCount} field(s) set to Fixed Values need a value.</span>
             </div>
           )}
 
@@ -523,11 +530,10 @@ export const FieldMappingTab: React.FC = () => {
                     const isDirty = dirtyFields.has(field.field_name);
                     const showErr = Boolean(err) && (showErrors || isDirty);
                     const autoKey = field.is_mandatory && isAutoKey(field);
-                    const noBlank = blankNotAllowed(field);
-                    const placeholder = noBlank && s.mappingType === 'Blank (Default)';
+                    const warn = warnings[field.field_name];
                     return (
-                      <tr key={field.field_name} className={`transition-colors ${showErr ? 'bg-rose-50/60' : isDirty ? 'bg-amber-50/50' : 'hover:bg-slate-50/70'}`}>
-                        <td className={`pl-4 pr-2 py-2.5 tabular-nums text-slate-400 border-l-2 ${showErr ? 'border-rose-500' : isDirty ? 'border-amber-400' : 'border-transparent'}`}>{pos}</td>
+                      <tr key={field.field_name} className={`transition-colors ${showErr ? 'bg-rose-50/60' : isDirty ? 'bg-sky-50/50' : 'hover:bg-slate-50/70'}`}>
+                        <td className={`pl-4 pr-2 py-2.5 tabular-nums text-slate-400 border-l-2 ${showErr ? 'border-rose-500' : warn ? 'border-amber-400' : isDirty ? 'border-sky-400' : 'border-transparent'}`}>{pos}</td>
                         <td className="px-3 py-2.5">
                           <div className="font-semibold text-slate-900">{field.description || field.field_name}</div>
                           <div className="font-mono text-[11px] text-slate-400">{field.field_name}</div>
@@ -544,17 +550,12 @@ export const FieldMappingTab: React.FC = () => {
                         </td>
                         <td className="px-3 py-2.5">
                           <select
-                            value={placeholder ? '' : s.mappingType}
+                            value={s.mappingType}
                             onChange={(e) => handleFieldChange(field, 'mappingType', e.target.value)}
                             disabled={isLocked}
-                            aria-invalid={showErr && noBlank}
-                            className={`input py-1.5 w-full min-w-[190px] text-xs ${showErr && noBlank && BLANK_RULES.includes(s.mappingType) ? 'border-rose-400 ring-2 ring-rose-100' : ''} ${s.mappingType === 'Blank (Default)' && !noBlank ? 'text-slate-400' : ''}`}
+                            className={`input py-1.5 w-full min-w-[190px] text-xs ${warn ? 'border-amber-400 ring-2 ring-amber-100' : ''} ${s.mappingType === 'Blank (Default)' && !warn ? 'text-slate-400' : ''}`}
                           >
-                            {placeholder && <option value="" disabled>Choose a rule…</option>}
-                            {MAPPING_OPTIONS.map((o) => {
-                              const blocked = noBlank && BLANK_RULES.includes(o);
-                              return <option key={o} value={o} disabled={blocked}>{o}{blocked ? ' (not for mandatory fields)' : ''}</option>;
-                            })}
+                            {MAPPING_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
                           </select>
                         </td>
                         <td className="px-3 py-2.5">
@@ -582,6 +583,7 @@ export const FieldMappingTab: React.FC = () => {
                             <span className="text-[11px] text-slate-400">{autoKey ? 'Filled with the record key' : 'Left empty in the XML'}</span>
                           )}
                           {showErr && <p className="mt-1 text-[11px] font-medium text-rose-600">{err}</p>}
+                          {!showErr && warn && <p className="mt-1 text-[11px] font-medium text-amber-700">{warn}</p>}
                         </td>
                       </tr>
                     );

@@ -73,9 +73,10 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
   and save, or discard the changes. Closing the browser tab asks too.
 - **Fixed Values need a value.** Saving is refused while a field set to Fixed Values has an empty value (checked in the
   browser and on the server).
-- **Mandatory fields cannot be blank.** For mandatory fields, "Blank (Default)" and "Keep Blank" cannot be chosen, and a
-  view cannot be saved while one of its mandatory fields is blank. Exception: the record key (Product / Customer /
-  Supplier number), which the XML engine fills on every sheet; it is shown as "Key · auto".
+- **Mandatory fields left blank are warned about, not blocked** (your choice after the preview). They are marked in
+  amber with a note, counted under "Needs attention" and in the view list, and the save message says how many are still
+  blank. The record key (Product / Customer / Supplier number), which the XML engine fills on every sheet, is shown as
+  "Key · auto" and never warned about.
 - **XML order on screen.** Views are listed down the side in XML sheet order, numbered, with progress and a warning count;
   fields show their column position (#) in the XML sheet. The saved-mappings list is in XML order unless sorted by a column.
 - New layout: wider rule column, search, "Mandatory only" and "Needs attention" filters, highlighted unsaved and invalid
