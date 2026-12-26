@@ -28,24 +28,48 @@ export async function splitIntoFiles(
   generate: (records: Record<string, any>[]) => Promise<string>,
   maxBytes: number = MAX_FILE_BYTES
 ): Promise<{ xml: string; records: number }[]> {
+  const groups = groupByKey(records, primaryKey);
+  // Large input: estimate the size from the first groups instead of building one huge file first.
+  if (records.length > SAMPLE_RECORDS * 2 && groups.length > 1) {
+    const sample: Record<string, any>[] = [];
+    for (const g of groups) {
+      if (sample.length >= SAMPLE_RECORDS) break;
+      sample.push(...g);
+    }
+    const estimate = (byteSize(await generate(sample)) / sample.length) * records.length;
+    if (estimate > maxBytes * TARGET_RATIO) return splitGroups(groups, records.length, estimate, primaryKey, generate, maxBytes);
+  }
   const xml = await generate(records);
   const size = byteSize(xml);
   if (size <= maxBytes) return [{ xml, records: records.length }];
-  const groups = groupByKey(records, primaryKey);
   if (groups.length < 2) {
     const key = String(records[0]?.[primaryKey] ?? 'one record');
     throw new Error(`The data for "${key}" alone makes a file over ${Math.round(maxBytes / 1_000_000)} MB, so it cannot be split further.`);
   }
-  const n = Math.min(groups.length, Math.ceil(size / (maxBytes * TARGET_RATIO)));
-  const perChunk = Math.ceil(records.length / n);
+  return splitGroups(groups, records.length, size, primaryKey, generate, maxBytes);
+}
+
+const SAMPLE_RECORDS = 1000;
+
+/** Cuts the groups into about size / 95 MB even parts, then generates each (splitting again if one is still too big). */
+async function splitGroups(
+  groups: Record<string, any>[][],
+  total: number,
+  size: number,
+  primaryKey: string,
+  generate: (records: Record<string, any>[]) => Promise<string>,
+  maxBytes: number
+): Promise<{ xml: string; records: number }[]> {
+  const n = Math.min(groups.length, Math.max(2, Math.ceil(size / (maxBytes * TARGET_RATIO))));
+  const perChunk = Math.ceil(total / n);
   const chunks: Record<string, any>[][] = [];
   let cur: Record<string, any>[] = [];
   for (const g of groups) {
-    if (cur.length && cur.length + g.length > perChunk) {
+    cur.push(...g);
+    if (cur.length >= perChunk) {
       chunks.push(cur);
       cur = [];
     }
-    cur.push(...g);
   }
   if (cur.length) chunks.push(cur);
   const out: { xml: string; records: number }[] = [];

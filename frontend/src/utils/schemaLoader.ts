@@ -38,7 +38,7 @@ export function getLegacyViewInfo(rawView: string): [string, string] {
  * Resolves the human-readable description for an SAP field key across all views of a master schema.
  * e.g. "BKLAS" -> "Valuation Class", "BWKEY" -> "Valuation Area", "LGORT" -> "Storage Location", "PRODUCT" -> "Product Number"
  */
-export function getFieldDescription(fieldKeyOrDesc: string, masterType: MasterType): string {
+function getFieldDescriptionUncached(fieldKeyOrDesc: string, masterType: MasterType): string {
   if (!fieldKeyOrDesc) return '';
   const schema = loadMasterSchema(masterType);
   const cleanKey = fieldKeyOrDesc.trim().toLowerCase();
@@ -61,7 +61,7 @@ export function getFieldDescription(fieldKeyOrDesc: string, masterType: MasterTy
  * Resolves the technical SAP field_name for a human description or field key across all views of a master schema.
  * e.g. "Valuation Class" -> "BKLAS", "Storage Location" -> "LGORT", "Product Number" -> "PRODUCT"
  */
-export function getTechnicalFieldName(descOrFieldKey: string, masterType: MasterType): string {
+function getTechnicalFieldNameUncached(descOrFieldKey: string, masterType: MasterType): string {
   if (!descOrFieldKey) return '';
   const schema = loadMasterSchema(masterType);
   const cleanDesc = descOrFieldKey.trim().toLowerCase();
@@ -105,7 +105,7 @@ const NORMALIZE_STR = (s: string) => s.toLowerCase().replace(/indicator:\s*/g, '
 /**
  * Checks if a key (technical field name, description, or common label) belongs to a master type.
  */
-export function isKeyInMaster(key: string, masterType: MasterType): boolean {
+function isKeyInMasterUncached(key: string, masterType: MasterType): boolean {
   if (!key) return false;
   const clean = NORMALIZE_STR(key);
   
@@ -165,3 +165,27 @@ export function isFieldInMasterSchema(viewName: string, fieldName: string, maste
   return isKeyInMaster(fieldName, masterType);
 }
 
+
+const getFieldDescriptionCache = new Map<string, any>();
+/** Cached: the schemas never change while the app runs, and this is called for every cell of large files. */
+export function getFieldDescription(fieldKeyOrDesc: string, masterType: MasterType): ReturnType<typeof getFieldDescriptionUncached> {
+  const k = masterType + '\u0001' + fieldKeyOrDesc;
+  if (!getFieldDescriptionCache.has(k)) getFieldDescriptionCache.set(k, getFieldDescriptionUncached(fieldKeyOrDesc, masterType));
+  return getFieldDescriptionCache.get(k);
+}
+
+const getTechnicalFieldNameCache = new Map<string, any>();
+/** Cached: the schemas never change while the app runs, and this is called for every cell of large files. */
+export function getTechnicalFieldName(descOrFieldKey: string, masterType: MasterType): ReturnType<typeof getTechnicalFieldNameUncached> {
+  const k = masterType + '\u0001' + descOrFieldKey;
+  if (!getTechnicalFieldNameCache.has(k)) getTechnicalFieldNameCache.set(k, getTechnicalFieldNameUncached(descOrFieldKey, masterType));
+  return getTechnicalFieldNameCache.get(k);
+}
+
+const isKeyInMasterCache = new Map<string, any>();
+/** Cached: the schemas never change while the app runs, and this is called for every cell of large files. */
+export function isKeyInMaster(key: string, masterType: MasterType): ReturnType<typeof isKeyInMasterUncached> {
+  const k = masterType + '\u0001' + key;
+  if (!isKeyInMasterCache.has(k)) isKeyInMasterCache.set(k, isKeyInMasterUncached(key, masterType));
+  return isKeyInMasterCache.get(k);
+}

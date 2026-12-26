@@ -251,3 +251,14 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
 - **Screen:** shows each file's size and record count, with its own download button and "Download all".
 - **History:** each part is saved separately, if small enough.
 - **Tested** with a 600 kB limit on 300 BOMs: every part under the limit, all rows kept, no BOM in two files.
+
+## 14. Large files: 10,000 customers with several sales areas (27 Dec)
+
+- **Field lookups are cached** (`schemaLoader.ts`): the field-name and description lookups scanned the whole schema on every call. Results are unchanged.
+- **Splitting estimates first:** inputs over 2,000 rows are sized from a 1,000-row sample and split before generating, instead of building one huge file first. Parts come out even.
+- **Measured** in Node with the real engine. Five Customer views are mapped (about 280 fields), with 3 sales areas per customer:
+
+  | Input | Data checks | Generation | Output |
+  |---|---|---|---|
+  | 30,000 rows (10,000 customers × 3 sales areas) | 155 s → 4.7 s | 30 s → 18 s | 3 files of 72 MB; 10,000 General Data, 30,000 Sales Data, 10,000 Company Data rows |
+  | 10,000 rows, `*` Distribution Channel with 3 rules | – | 6 s | 30,000 Sales Data rows, 2 files of 77 MB |
