@@ -307,6 +307,8 @@ def check_duplicates(cfg: dict | None, secret: str, master: str, records: list[d
     """Checks a batch of source records. Raises SapNotConfigured when there's nothing to query."""
     if not cfg:
         raise SapNotConfigured("No SAP tenant is configured for this project. An admin can add one under Admin > SAP Tenant.")
+    if master == "Routing Master":
+        raise SapNotConfigured("The SAP duplicate check is not available for routings yet. Use 'Check codes in SAP' for the plants.")
     own = client is None
     client = client or httpx.Client(timeout=12.0)
     try:
@@ -337,7 +339,7 @@ def check_codes(cfg: dict | None, secret: str, master: str, codes: dict[str, lis
     """For each kind, which codes SAP does not know. A kind SAP can't answer for is reported as not checked."""
     if not cfg:
         raise SapNotConfigured("No SAP tenant is configured for this project. An admin can add one under Admin > SAP Tenant.")
-    prefix = "material" if master in ("Material Master", "BOM Master") else "bp"
+    prefix = "material" if master in ("Material Master", "BOM Master", "Routing Master") else "bp"
     user, base = cfg.get(f"{prefix}_comm_user") or "", (cfg.get("base_url") or "").rstrip("/")
     if not user or not base:
         raise SapNotConfigured("The communication user or SAP URL is not set for this project.")

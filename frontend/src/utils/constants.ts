@@ -62,6 +62,26 @@ export const MASTER_CONFIGS: Record<MasterType, MasterConfig> = {
     badgeColor: 'text-orange-700 border-orange-300 bg-orange-50',
     badgeBg: 'bg-orange-600'
   },
+  'Routing Master': {
+    baseColumns: [
+      'Key for Task List Group',
+      'Group Counter',
+      'Material Number',
+      'Routing Plant',
+      'Usage',
+      'Status',
+      'Operation/Activity Number',
+      'Work Center',
+      'Control Key',
+      'Operation Description',
+      'Base Quantity'
+    ],
+    ruleKeys: ['Routing Plant', 'Usage'],
+    primaryKey: 'Key for Task List Group',
+    xmlTemplateFile: 'Source data for Routing.xml',
+    badgeColor: 'text-teal-700 border-teal-300 bg-teal-50',
+    badgeBg: 'bg-teal-600'
+  },
   'Customer Master': {
     baseColumns: [
       'Customer Number',

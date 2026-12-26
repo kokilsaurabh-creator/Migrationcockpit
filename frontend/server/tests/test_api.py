@@ -96,7 +96,7 @@ def test_admin_sees_migration_projects_user_sees_permissions(client, repo):
     listed = client.get("/api/projects", headers=admin).json()
     assert {p["project_name"] for p in listed} == {"PROJ_A", "PROJ_B"}
     # Admins open all three masters of every project, as in the original app.
-    assert all(p["masters"] == ["Material Master", "Vendor Master", "Customer Master", "BOM Master"] for p in listed)
+    assert all(p["masters"] == ["Material Master", "Vendor Master", "Customer Master", "BOM Master", "Routing Master"] for p in listed)
     grant(client, admin, repo)
     user = login(client, "tester", "User1234")
     assert client.get("/api/projects", headers=user).json() == [
@@ -168,7 +168,7 @@ def test_lock_blocks_every_change_server_side(client, repo):
     assert lock["rule_data"] == {"Customer Master": True}
     client.post("/api/admin/locks", headers=admin, json={"project_name": "PROJ_A", "locked": False})
     assert client.put(f"{base}/rules", headers=user, json={"rules": []}).status_code == 200
-    assert lock["rule_data"] == {"Customer Master": False, "Material Master": False, "Vendor Master": False, "BOM Master": False}
+    assert lock["rule_data"] == {"Customer Master": False, "Material Master": False, "Vendor Master": False, "BOM Master": False, "Routing Master": False}
 
 
 # --- rules ------------------------------------------------------------------------------

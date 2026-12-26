@@ -1,0 +1,2200 @@
+{
+  "Routing Group": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STLAN",
+      "description": "BOM Usage",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CAPID",
+      "description": "Application",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "AENNR",
+      "description": "Change Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    }
+  ],
+  "Task List - Header": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KTEXT",
+      "description": "Routing Description",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "WERKS",
+      "description": "Routing Plant",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DATUV",
+      "description": "Valid-From Date",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VERWE",
+      "description": "Usage",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "STATU",
+      "description": "Status",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "LOSVN",
+      "description": "From Lot Size",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LOSBS",
+      "description": "To Lot Size",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PLNME",
+      "description": "Unit of Measure(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "SLWBEZ",
+      "description": "Inspection Point",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QDYNHEAD",
+      "description": "Dynamic Modification Level",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QDYNREGEL",
+      "description": "Dynamic Modification Rule",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TDLINE",
+      "description": "Long Text",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    }
+  ],
+  "Material Task List Assignment": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS_MAT",
+      "description": "Material Plant",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "VBELN_VA",
+      "description": "Sales Document",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "POSNR_VA",
+      "description": "Sales Document Item",
+      "data_type": "Number",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "DATUV",
+      "description": "Valid-From Date",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": false
+    }
+  ],
+  "Sequences": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DATUV",
+      "description": "Valid-From Date",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "FLGAT",
+      "description": "Sequence Category",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "BEZFL",
+      "description": "Reference Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "AUSCHL",
+      "description": "Alignment Key for Scheduling",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR1",
+      "description": "Number of the Branch Operation",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR2",
+      "description": "Number of the Return Operation",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LTXA1",
+      "description": "Operation Description",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LOSVN",
+      "description": "From Lot Size",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LOSBS",
+      "description": "To Lot Size",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TDLINE",
+      "description": "Long Text",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    }
+  ],
+  "Operations": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR",
+      "description": "Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DATUV",
+      "description": "Valid-From Date",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "WORK_CNTR",
+      "description": "Work Center",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "WERKS_WORK_CNTR",
+      "description": "Work Center Plant",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STEUS",
+      "description": "Control Key",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "LTXA1",
+      "description": "Operation Description",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BMSCH",
+      "description": "Base Quantity",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "MEINH",
+      "description": "Unit of Measure for Activity(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "UMREN",
+      "description": "Denominator",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "UMREZ",
+      "description": "Numerator",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW01",
+      "description": "Standard Value 01",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE01",
+      "description": "Unit of M. Standard Value 01(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW02",
+      "description": "Standard Value 02",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE02",
+      "description": "Unit of M. Standard Value 02(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW03",
+      "description": "Standard Value 03",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE03",
+      "description": "Unit of M. Standard Value 03(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW04",
+      "description": "Standard Value 04",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE04",
+      "description": "Unit of M. Standard Value 04(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW05",
+      "description": "Standard Value 05",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE05",
+      "description": "Unit of M. Standard Value 05(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW06",
+      "description": "Standard Value 06",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE06",
+      "description": "Unit of M. Standard Value 06(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "UAVO_AUFL",
+      "description": "Indicator: Do Not Apply to Order",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "RSTRA",
+      "description": "Reduction Strategy per Operation",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ABLIPKZ",
+      "description": "Indicator: Teardown and Wait Occur",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZLMAX",
+      "description": "Maximum Wait Time",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZEILM",
+      "description": "Unit for the Max. Wait Time(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZLPRO",
+      "description": "Minimum Wait Time",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZEILP",
+      "description": "Unit for Required Wait Time(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZWNOR",
+      "description": "Standard Queue Time",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZEIWN",
+      "description": "Unit for Std. Queue Time(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZWMIN",
+      "description": "Minimum Queue Time",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZEIWM",
+      "description": "Unit for Min. Queue Time(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZTNOR",
+      "description": "Standard Move Time",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZEITN",
+      "description": "Unit for Std. Move Time(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZTMIN",
+      "description": "Minimum Move Time",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZEITM",
+      "description": "Unit for Min. Move Time(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SPMUS",
+      "description": "Indicator: Required Splitting",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SPLIM",
+      "description": "Maximum Number of Splits",
+      "data_type": "Number",
+      "length": "3",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZMINB",
+      "description": "Minimum Processing Time",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZEIMB",
+      "description": "Unit for Min. Process Time (ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "UEMUS",
+      "description": "Indicator: Required Overlapping",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "UEKAN",
+      "description": "Indicator: Optional Overlapping",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "FLIES",
+      "description": "Indicator: Flow Manufacturing",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZMINU",
+      "description": "Minimum Overlap Time",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ZEIMU",
+      "description": "Unit for Min. Overlap Time(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MINWE",
+      "description": "Minimum Send-Ahead Quantity",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CKSELKZ",
+      "description": "Indicator for Relevancy to Costing",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "FRDLB",
+      "description": "Indicator: External Processing Operation",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "INFNR",
+      "description": "Number of Purchasing Info Record",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EKORG",
+      "description": "Purchasing Organization",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EKGRP",
+      "description": "Purchasing Group for External Processing",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SORTL",
+      "description": "Sort Term",
+      "data_type": "Text",
+      "length": "10",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MATKL",
+      "description": "Material Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LIFNR",
+      "description": "Account Number of Supplier",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PLIFZ",
+      "description": "Planned Delivery Time in Days",
+      "data_type": "Number",
+      "length": "3",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PEINH",
+      "description": "Price Unit",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SAKTO",
+      "description": "Cost Element",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PREIS",
+      "description": "Net Price in Purchasing Info Record",
+      "data_type": "Number",
+      "length": "23",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "WAERS",
+      "description": "Currency Key(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QPPKTABS",
+      "description": "Inspection Point Completion",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QKZPRZEIT",
+      "description": "Indicator for Time-Related",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QRASTZFAK",
+      "description": "Time Factor",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QRASTZEHT",
+      "description": "Time Unit",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QKZPRFREI",
+      "description": "Indicator for No Reference",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TDLINE",
+      "description": "Long Text",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    }
+  ],
+  "Component Allocation": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR",
+      "description": "Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "BOM_TYPE_ROOT",
+      "description": "BOM Category (Root Material BOM)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "VBELN_VA",
+      "description": "Sales Document",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "POSNR_VA",
+      "description": "Sales Document Item",
+      "data_type": "Number",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MATNR_ROOT",
+      "description": "Root Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "WERKS_ROOT",
+      "description": "Root Material Plant",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ALTERNATIVE_BOM_ROOT",
+      "description": "Alternative BOM (Root Material BOM)",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "BOM_NO_ROOT",
+      "description": "Bill of Material (Root Material BOM)",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BOM_TYPE_PA",
+      "description": "BOM Category (Phantom Assembly)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MATNR_PA",
+      "description": "Material Number (Phantom Assembly)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STLAN_PA",
+      "description": "BOM Usage (Phantom Assembly)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ALTERNATIVE_BOM_PA",
+      "description": "Alternative BOM (Phantom Assembly)",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BOM_NO_PA",
+      "description": "Bill of Material (Phantom Assembly)",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ITMID",
+      "description": "Item ID",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "ORDER_LVL",
+      "description": "Level",
+      "data_type": "Number",
+      "length": "2",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "POSNR",
+      "description": "BOM Item Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "POSTP",
+      "description": "BOM Item Category",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "IDNRK",
+      "description": "BOM Component",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KTEXT_COMPONENT",
+      "description": "BOM Component Description",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "RGEKZ",
+      "description": "Indicator: Backflush",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "DATUV",
+      "description": "Valid From Date",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": false
+    }
+  ],
+  "Production Resources and Tools": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR",
+      "description": "Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PSNFH",
+      "description": "Item Number for Production Resource/Tool",
+      "data_type": "Number",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DATUV",
+      "description": "Valid-From Date",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "FHMAR",
+      "description": "Production Resources/Tools Category",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MATNR",
+      "description": "Material Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "FHWRK",
+      "description": "PRT Plant",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SFHNR",
+      "description": "Production Resources and Tools",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "DOKAR",
+      "description": "Document Type",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "DOKNR",
+      "description": "Document Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "DOKTL_D",
+      "description": "Document Part",
+      "data_type": "Text",
+      "length": "3",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "DOKVR",
+      "description": "Document Version",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EQUNR",
+      "description": "Equipment Number",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STEUF",
+      "description": "Control Profile for Management of PRT",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KTSCH",
+      "description": "Standard Text Key",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TXTZ1",
+      "description": "First Line of Text",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MGVGW",
+      "description": "Standard Value for Quantity of PRT",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MGEINH",
+      "description": "Unit for Quantity of PRT",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MGFORM",
+      "description": "Formula for Calculate Total Quantity",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EWVGW",
+      "description": "Standard Usage Value for PRT",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EWEINH",
+      "description": "Usage Value Unit of PRT",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EWFORM",
+      "description": "Formula for Calculate Total Usage Value",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BZOFFB",
+      "description": "Reference Date for Start of PRT Usage",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "OFFSTB",
+      "description": "Offset to Start of PRT Usage",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EHOFFB",
+      "description": "Offset Unit for Start of PRT Usage",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BZOFFE",
+      "description": "Reference Date for End of PRT Usage",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "OFFSTE",
+      "description": "Offset to Finish of PRT Usage",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EHOFFE",
+      "description": "Offset Unit for End of PRT Usage",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    }
+  ],
+  "Sub Operations": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR",
+      "description": "Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "SUB_VORNR",
+      "description": "Sub Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DATUV",
+      "description": "Valid-From Date",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "WORK_CNTR",
+      "description": "Work Center",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "WERKS_WORK_CNTR",
+      "description": "Work Center Plant",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STEUS",
+      "description": "Control Key",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LTXA1",
+      "description": "Operation Description",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "BMSCH",
+      "description": "Base Quantity",
+      "data_type": "Number",
+      "length": "13",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MEINH",
+      "description": "Unit of Measure for Activity(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "UMREN",
+      "description": "Denominator",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "UMREZ",
+      "description": "Numerator",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW01",
+      "description": "Standard Value 01",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE01",
+      "description": "Unit of M. Standard Value 01(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW02",
+      "description": "Standard Value 02",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE02",
+      "description": "Unit of M. Standard Value 02(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW03",
+      "description": "Standard Value 03",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE03",
+      "description": "Unit of M. Standard Value 03(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW04",
+      "description": "Standard Value 04",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE04",
+      "description": "Unit of M. Standard Value 04(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW05",
+      "description": "Standard Value 05",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE05",
+      "description": "Unit of M. Standard Value 05(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGW06",
+      "description": "Standard Value 06",
+      "data_type": "Number",
+      "length": "9",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VGE06",
+      "description": "Unit of M. Standard Value 06(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CKSELKZ",
+      "description": "Indicator for Relevancy to Costing",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "FRDLB",
+      "description": "Indicator: External Processing Operation",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "INFNR",
+      "description": "Number of Purchasing Info Record",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EKORG",
+      "description": "Purchasing Organization",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "EKGRP",
+      "description": "Purchasing Group for External Processing",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SORTL",
+      "description": "Sort Term",
+      "data_type": "Text",
+      "length": "10",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MATKL",
+      "description": "Material Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LIFNR",
+      "description": "Account Number of Supplier",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PLIFZ",
+      "description": "Planned Delivery Time in Days",
+      "data_type": "Number",
+      "length": "3",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PEINH",
+      "description": "Price Unit",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SAKTO",
+      "description": "Cost Element",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PREIS",
+      "description": "Net Price in Purchasing Info Record",
+      "data_type": "Number",
+      "length": "23",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "WAERS",
+      "description": "Currency Key(ISO Format)",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TDLINE",
+      "description": "Long Text",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    }
+  ],
+  "Inspection Plan Characteristic": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR",
+      "description": "Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "MERKNR",
+      "description": "Inspection Characteristic Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DATUV",
+      "description": "Valid-From Date",
+      "data_type": "Date",
+      "length": "",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CHA_MASTER_IMPORT_MODUS",
+      "description": "Mode for Reference to Master Inspection",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QUANTITATIVE_IND",
+      "description": "Indicator: Quantitative Characteristic",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VERWMERKM",
+      "description": "Master Inspection Characteristics",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QPMK_ZAEHL",
+      "description": "Master Characteristic Plant",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KURZTEXT",
+      "description": "Short Text",
+      "data_type": "Text",
+      "length": "40",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PMETHODE",
+      "description": "Inspection Method",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QMTB_WERKS",
+      "description": "Plant for Inspection Method",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PRUEFKAT",
+      "description": "Indicator: Ref. to Charc. Attribute Rqd.",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TOLEROBEN",
+      "description": "Indicator: Upper Specification Limit",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TOLERUNTEN",
+      "description": "Indicator: Lower Specification Limit",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SOLLPRUEF",
+      "description": "Indicator: Check Target Value",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STICHPR",
+      "description": "Indicator: Sampling Procedure Is Reqd.",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QSPCMK",
+      "description": "Indicator: SPC Characteristic",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "ESTUKZ",
+      "description": "Recording Type",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "FEHLREC",
+      "description": "Indicator: Defects Recording",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "RZWANG",
+      "description": "Characteristic Category",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QBFHLZHL",
+      "description": "Indicator: Recg. the Number of Defects",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PUMFKZ",
+      "description": "Inspection Scope",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "DOKUKZ",
+      "description": "Documentation Required for Insp. Results",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "LZEITKZ",
+      "description": "Indicator: Long-Term Inspection",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "AENDBELEG",
+      "description": "Indicator: Change Doc. During Results",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MESSWERTE",
+      "description": "Indicator: Measured Values Is Recorded",
+      "data_type": "Text",
+      "length": "3",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STELLEN",
+      "description": "Decimal Places",
+      "data_type": "Number",
+      "length": "3",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "MASSEINHSW",
+      "description": "Unit of Measure",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SOLLWERT_IND",
+      "description": "Indicator: 0 Is a Target Value",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SOLLWERT_N",
+      "description": "Target Value",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TOLERANZUN_IND",
+      "description": "Ind.: 0 Is a Lower Specification Limit",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TOLERANZUN_N",
+      "description": "Lower Specification Limit",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TOLERANZOB_IND",
+      "description": "Ind.: 0 Is a Upper Specification Limit",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "TOLERANZOB_N",
+      "description": "Upper Specification Limit",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PLAUSIUNTE_IND",
+      "description": "Ind.: 0 Is a Lower Plausibility Limit",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PLAUSIUNTE_N",
+      "description": "Lower Plausibility Limit",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PLAUSIOBEN_IND",
+      "description": "Ind.: 0 Is a Upper Plausibility Limit",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PLAUSIOBEN_N",
+      "description": "Upper Plausibility Limit",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KLASANZAHL",
+      "description": "Number of Value Classes for Insp. Result",
+      "data_type": "Number",
+      "length": "3",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KLASBREITE_IND",
+      "description": "Indicator: 0 Is a Class Width",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KLASBREITE_N",
+      "description": "Class Width",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KLASMITTE_IND",
+      "description": "Indicator: 0 Is a Class Midpoint",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KLASMITTE_N",
+      "description": "Class Midpoint",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "GRENZEUN1_IND",
+      "description": "Indicator: 0 Is a 1st Lower Limit",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "GRENZEUN1_N",
+      "description": "1st Lower Limit",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QGRENZOB1_IND",
+      "description": "Indicator: 0 Is a 1st Upper Limit",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QGRENZOB1_N",
+      "description": "1st Upper Limit",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "GRENZEUN2_IND",
+      "description": "Indicator: 0 Is a 2nd Lower Limit",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "GRENZEUN2_N",
+      "description": "2nd Lower Limit",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QGRENZOB2_IND",
+      "description": "Indicator: 0 Is a 2nd Upper Limit",
+      "data_type": "Text",
+      "length": "1",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QGRENZOB2_N",
+      "description": "2nd Upper Limit",
+      "data_type": "Number",
+      "length": "16",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "AUSWMENGE1",
+      "description": "Assigned Code Group or Selected Set",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "AUSWMGWRK1",
+      "description": "Plant of the Assigned Selected Set",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CAT_TYPE2",
+      "description": "Catalog Type 2",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CODE_GROUP2",
+      "description": "Assigned Code Group 2",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CAT_TYPE3",
+      "description": "Catalog Type 3",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CODE_GROUP3",
+      "description": "Assigned Code Group 3",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CAT_TYPE4",
+      "description": "CAT_TYPE 4",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CODE_GROUP4",
+      "description": "Assigned Code Group 4",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CAT_TYPE5",
+      "description": "CAT_TYPE 5",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CODE_GROUP5",
+      "description": "Assigned Code Group 5",
+      "data_type": "Text",
+      "length": "8",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CODEGRQUAL",
+      "description": "Defect Code Group for General Rejection",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CODEQUAL",
+      "description": "Defect Code for Rejection: General",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CODEGR9U",
+      "description": "Defect Code Group for Rej. at Lower Tor.",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CODE9U",
+      "description": "Defect Code for Rej. at Upper Spec. Lim.",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CODEGR9O",
+      "description": "Defect Code Group for Rej. at Upp. Toler",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "CODE9O",
+      "description": "Defect Code for Rej. at Upp. Spec. Limit",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "QDYNREGEL",
+      "description": "Dynamic Modification Rule",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "DYNMERKREF",
+      "description": "Char. (in Plan) Whose Q-Level Be Copied",
+      "data_type": "Number",
+      "length": "4",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "STICHPRVER",
+      "description": "Sampling Procedure",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PROBEMGEH",
+      "description": "Sample Unit of Measure",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "PRUEFEINH",
+      "description": "Base Sample Quantity",
+      "data_type": "Number",
+      "length": "5",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "SPC_CRITERION_KEY",
+      "description": "SPC Criterion",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    }
+  ],
+  "Global Dependency": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR",
+      "description": "Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNNAM_GLOB",
+      "description": "Name of Global Dependency",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNSRT",
+      "description": "Sort Counter",
+      "data_type": "Number",
+      "length": "4",
+      "is_mandatory": false
+    }
+  ],
+  "Local Dependency": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR",
+      "description": "Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNNAM_LOCL",
+      "description": "Name of Local Dependency",
+      "data_type": "Number",
+      "length": "10",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNART",
+      "description": "Dependency Type",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNSTA",
+      "description": "Dependency Status",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "KNSRT",
+      "description": "Sort Counter",
+      "data_type": "Number",
+      "length": "4",
+      "is_mandatory": false
+    }
+  ],
+  "Local Dependency Description": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR",
+      "description": "Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNNAM_LOCL",
+      "description": "Name of Local Dependency",
+      "data_type": "Number",
+      "length": "10",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "SPRAS",
+      "description": "Language Key",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNKTX",
+      "description": "Dependency Description",
+      "data_type": "Text",
+      "length": "30",
+      "is_mandatory": false
+    }
+  ],
+  "Documentation of Dependency": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR",
+      "description": "Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNNAM_LOCL",
+      "description": "Name of Local Dependency",
+      "data_type": "Number",
+      "length": "10",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "SPRAS",
+      "description": "Language Key",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "TDLINE",
+      "description": "Text Line",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    }
+  ],
+  "Sources of Local Dependency": [
+    {
+      "field_name": "PLNNR",
+      "description": "Key for Task List Group",
+      "data_type": "Text",
+      "length": "80",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNAL",
+      "description": "Group Counter",
+      "data_type": "Text",
+      "length": "2",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "PLNFL",
+      "description": "Sequence",
+      "data_type": "Text",
+      "length": "6",
+      "is_mandatory": false
+    },
+    {
+      "field_name": "VORNR",
+      "description": "Operation/Activity Number",
+      "data_type": "Text",
+      "length": "4",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "KNNAM_LOCL",
+      "description": "Name of Local Dependency",
+      "data_type": "Number",
+      "length": "10",
+      "is_mandatory": true
+    },
+    {
+      "field_name": "DEP_SOURCE",
+      "description": "Source Code",
+      "data_type": "Text",
+      "length": "0",
+      "is_mandatory": false
+    }
+  ]
+}

@@ -208,3 +208,21 @@ The database was copied to schema `backup_pre_revamp` in Supabase before any cha
   - Leaving out a duplicate drops every item of that BOM.
 - **Access:** admins see BOM Master in every project. Users need it granted under Permissions.
 - **No database change.** Master names are free text.
+
+## 11. Routing Master (27 Dec)
+
+- **New master, "Routing Master",** built like BOM Master:
+  - template `frontend/public/templates/Source data for Routing.xml` (the file you supplied);
+  - schema `frontend/src/data/routing_fields.json`, generated the same way;
+  - 14 views, from Routing Group, Task List Header, Material Assignment and Operations to Inspection Characteristics and Dependencies.
+- **Renamed column labels.** SAP gives a few different fields the same label, which would share one upload column. Technical names are unchanged:
+  - KTEXT "Routing Description", LTXA1 "Operation Description", KNKTX "Dependency Description";
+  - FHWRK "PRT Plant", QPMK_ZAEHL "Master Characteristic Plant", WERKS_ROOT "Root Material Plant".
+- **Source file:** one row per operation. Group, header and material-assignment rows are taken once per routing.
+  - Key columns: Key for Task List Group, Group Counter, Material Number, Routing Plant, Usage, Status, Operation/Activity Number, Work Center, Control Key, Operation Description, Base Quantity.
+  - Fixed Rules conditions and `*` wildcards: Routing Plant and Usage.
+- **File checks:**
+  - the same operation number with a different work center or control key;
+  - one routing with different plant, usage or status.
+- **SAP:** the plant code check works (Routing, Material and Work Center Plant). The SAP duplicate check says it is not available for routings yet.
+- **No database change.**

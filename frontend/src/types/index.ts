@@ -2,7 +2,7 @@
 
 export type Role = 'Admin' | 'User';
 
-export type MasterType = 'Material Master' | 'Vendor Master' | 'Customer Master' | 'BOM Master';
+export type MasterType = 'Material Master' | 'Vendor Master' | 'Customer Master' | 'BOM Master' | 'Routing Master';
 
 export interface AppUser {
   id: string;

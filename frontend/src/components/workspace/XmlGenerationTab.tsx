@@ -387,7 +387,7 @@ export const XmlGenerationTab: React.FC = () => {
   // Organisational codes in the file that SAP can be asked about.
   const fileCodes = useMemo(() => {
     const cols: Record<CodeKind, string[]> = {
-      plant: ['Plant', 'WERKS'], company_code: ['Company Code', 'BUKRS'],
+      plant: ['Plant', 'WERKS', 'Routing Plant', 'Material Plant', 'Work Center Plant'], company_code: ['Company Code', 'BUKRS'],
       sales_org: ['Sales Organization', 'VKORG'], purchasing_org: ['Purchasing Organization', 'EKORG']
     };
     const out: Partial<Record<CodeKind, string[]>> = {};
@@ -441,6 +441,7 @@ export const XmlGenerationTab: React.FC = () => {
     selectedMaster === 'Material Master' ? 'Plant & Distribution Channel'
       : selectedMaster === 'Customer Master' ? 'Distribution Channel & Division'
       : selectedMaster === 'BOM Master' ? 'Plant & BOM Usage'
+      : selectedMaster === 'Routing Master' ? 'Routing Plant & Usage'
       : 'Purchasing Organization & Company Code';
 
   if (loading) {

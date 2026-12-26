@@ -11,7 +11,7 @@ export function findInFileDuplicates(records: Record<string, any>[], master: Mas
   if (!records.length) return [];
   const headers = Array.from(new Set(records.flatMap((r) => Object.keys(r))));
   const key = MASTER_CONFIGS[master].primaryKey;
-  const nameCol = master === 'BOM Master' ? undefined : master === 'Material Master'
+  const nameCol = master === 'BOM Master' || master === 'Routing Master' ? undefined : master === 'Material Master'
     ? findCol(headers, [/^product description$/i, /^maktx$/i, /description/i])
     : findCol(headers, [/^name$/i, /^(customer|supplier|vendor) name$/i, /^name_?(org)?1$/i]);
   const groups: InFileGroup[] = [];
@@ -47,6 +47,16 @@ export function findInFileDuplicates(records: Record<string, any>[], master: Mas
       (r) => [val(r, 'BOM Component', 'IDNRK'), val(r, 'Component Quantity', 'MENGE')].join('|'));
     collect('Material used as its own component',
       (r) => { const m = val(r, 'Material Number', 'MATNR'); return m && m === val(r, 'BOM Component', 'IDNRK') ? m : ''; });
+  }
+  if (master === 'Routing Master') {
+    const val = (r: Record<string, any>, ...ks: string[]) => ks.map((k) => norm(r[k])).find(Boolean) || '';
+    const routing = (r: Record<string, any>) => [val(r, 'Key for Task List Group', 'PLNNR'), val(r, 'Group Counter', 'PLNAL')].join(' / ');
+    collect('Same operation number with a different work center or control key',
+      (r) => { const op = val(r, 'Operation/Activity Number', 'VORNR'); return op ? `${routing(r)} / ${val(r, 'Sequence', 'PLNFL')} / ${op}` : ''; },
+      (r) => [val(r, 'Work Center', 'WORK_CNTR'), val(r, 'Control Key', 'STEUS')].join('|'));
+    collect('Same routing with different header values (plant, usage or status)',
+      (r) => routing(r).replace(/^ \/ $/, ''),
+      (r) => [val(r, 'Routing Plant', 'WERKS'), val(r, 'Usage', 'VERWE'), val(r, 'Status', 'STATU')].join('|'));
   }
   return groups;
 }

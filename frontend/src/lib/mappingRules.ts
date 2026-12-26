@@ -8,7 +8,7 @@ export const BLANK: FieldState = { mappingType: 'Blank (Default)', fixedValue: '
 export const BLANK_RULES: MappingType[] = ['Blank (Default)', 'Keep Blank'];
 
 // The XML engine copies the record key into these columns on every sheet, so they are never empty.
-export const AUTO_KEY_NAMES = new Set(['product number', 'product', 'matnr', 'customer number', 'kunnr', 'supplier number', 'vendor code', 'lifnr', 'material number', 'item id', 'itmid']);
+export const AUTO_KEY_NAMES = new Set(['product number', 'product', 'matnr', 'customer number', 'kunnr', 'supplier number', 'vendor code', 'lifnr', 'material number', 'item id', 'itmid', 'key for task list group', 'plnnr', 'group counter', 'plnal']);
 export const isAutoKey = (f: SchemaField) =>
   AUTO_KEY_NAMES.has((f.description || '').trim().toLowerCase()) || AUTO_KEY_NAMES.has((f.field_name || '').trim().toLowerCase());
 export const mandatoryNotAuto = (f: SchemaField) => f.is_mandatory && !isAutoKey(f);
