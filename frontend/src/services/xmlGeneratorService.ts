@@ -261,6 +261,9 @@ export async function generateXmlPayload(
     throw new Error(`Failed to load core XML template: ${templateFileName}`);
   }
   let xmlContent = await response.text();
+  // SAP's own downloads (e.g. release 2608) use Windows line endings, and SAP's file check expects the whole file
+  // to keep them; a mix of CRLF and LF is refused or read as empty. Generated rows follow the template.
+  const useCrlf = xmlContent.includes('\r\n');
 
   if (!xmlContent.includes('<Workbook') || !xmlContent.includes('<?xml')) {
     throw new Error(
@@ -761,7 +764,7 @@ export async function generateXmlPayload(
     xmlContent = `${beforeSheet}${sheetStartTag}${insideTable}${sheetXmlRows}    </Table>${afterTable}`;
   }
 
-  return xmlContent;
+  return useCrlf ? xmlContent.replace(/\r?\n/g, '\r\n') : xmlContent;
 }
 
 /**
