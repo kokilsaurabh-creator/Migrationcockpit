@@ -268,6 +268,13 @@ export const XmlGenerationTab: React.FC = () => {
   const buildParts = (records: Record<string, any>[], sLocs: Awaited<ReturnType<typeof fetchPlantSLocMappings>>, onPart: OnPart) =>
     splitIntoFiles(records, config.primaryKey, (chunk) => generateXmlPayload(selectedMaster, schema, allMappings, savedRules, chunk, sLocs), MAX_FILE_BYTES, onPart);
 
+  // SAP Migration Cockpit cuts file names at 50 characters; a cut name loses '.xml' and the file is refused.
+  const sapFileName = (name: string, suffix: string) => {
+    const base = name.replace(/\.xml$/, '');
+    const short = base.replace(/_Payload$/, '');
+    const pick = (base + suffix + '.xml').length <= 50 ? base : short;
+    return pick.slice(0, 50 - suffix.length - 4) + suffix + '.xml';
+  };
   const outputName = () => `${currentProject}_${selectedMaster.replace(/\s+/g, '_')}_Payload.xml`;
 
   // Rows without the key column (Customer Number, Product Number …) are left out by the generator,
@@ -350,7 +357,7 @@ export const XmlGenerationTab: React.FC = () => {
         await new Promise((r) => setTimeout(r, 30)); // let the screen update between files
       });
       const named = files.map((f, i) => ({
-        ...f, name: files.length === 1 ? outputName() : outputName().replace(/\.xml$/, `_part${i + 1}of${files.length}.xml`)
+        ...f, name: sapFileName(outputName(), files.length === 1 ? '' : `_part${i + 1}of${files.length}`)
       }));
       const expandedTotal = records.length > 5000 ? null : countExpandedRecords(selectedMaster, savedRules, records, allMappings);
       setExpandedCount(expandedTotal ?? total['Sales Data'] ?? records.length);
