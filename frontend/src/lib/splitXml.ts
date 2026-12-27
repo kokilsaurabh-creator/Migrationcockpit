@@ -69,7 +69,9 @@ async function splitGroups(
   maxBytes: number,
   onPart?: OnPart
 ): Promise<{ xml: string; records: number }[]> {
-  const n = Math.min(groups.length, Math.max(2, Math.ceil(size / (maxBytes * TARGET_RATIO))));
+  // Aim at about 85% of the limit: the size per record varies, and a part that ends up just over the limit
+  // would be halved, giving many half-size files.
+  const n = Math.min(groups.length, Math.max(2, Math.ceil(size / (maxBytes * 0.85))));
   const perChunk = Math.ceil(total / n);
   const chunks: Record<string, any>[][] = [];
   let cur: Record<string, any>[] = [];

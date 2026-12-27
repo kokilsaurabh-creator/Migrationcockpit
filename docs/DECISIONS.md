@@ -282,3 +282,15 @@ Tested with a real project file: 28,061 customers with `*` Distribution Channel 
   - An Identification Type set by a Fixed Value (PAN) now makes the Identification Number column get the PAN check.
   - Result on the full file: 4 real issues.
 - **Result:** 14 files of about 89 MB; 28,061 General Data, 335,775 Sales Data and 28,061 Company Data rows.
+
+## 16. 69,000-customer upload (27 Dec)
+
+- **Upload froze the page.** Right after reading the file, the app expanded every row into all its sales areas only to show a count. For 69,541 customers that is 832,248 rows: in Chrome the page froze for 33 s and used 1 GB.
+  - Now the count is done in batches without keeping the rows, and skipped above 20,000 rows. The file is read as an ArrayBuffer.
+  - Same browser test: 6 s and 270 MB.
+- **The pre-generation check** now runs 2,000 source rows at a time. The results are the same, with row numbers for the whole file.
+- **Child-sheet rows with no user data are left out.** Example: Tax Numbers rows with tax category IN3 from a Fixed Value but no tax number. SAP rejects them because the number is mandatory.
+  - This applies to every sheet except General Data and Basic Data, and only when all of the row's user-input fields (key columns not counted) are blank.
+  - In the test, Tax Numbers went from 69,541 rows to 5,418 and Identification Numbers to 6,520, matching the filled values.
+- **Split target** lowered to 85% of the limit, so parts come out at 82–86 MB instead of many 48 MB halves.
+- **Result for 69,541 customers:** 36 files, 2.9 GB in total, generated in about 3.5 min in Node with a peak of 0.7 GB. Every customer is in exactly one file.

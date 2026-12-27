@@ -662,6 +662,18 @@ export async function generateXmlPayload(
     const exactColumnOrder = schemaFields.map((f) => f.description || f.field_name);
     const columnFields = exactColumnOrder.map((field) => ({ field, sf: schemaFields.find((f) => (f.description || f.field_name) === field) }));
 
+    // On a child sheet, a row whose user-input fields are all blank carries only Fixed Values (e.g. tax category IN3
+    // with no tax number). SAP rejects such rows, so they are left out. Key columns don't count as user data.
+    const KEY_NAMES = new Set(['kunnr', 'lifnr', 'matnr', 'product', 'plnnr', primaryKey.toLowerCase()]);
+    const userInputFields = activeMappings
+      .filter((m) => m.mapping_type === 'Based on User Input')
+      .filter((m) => (m.view_name.includes('. ') ? m.view_name.split('. ')[1] : m.view_name) === sheetName)
+      .map((m) => schemaFields.find((f) => f.field_name === m.field_name || f.description === m.field_name))
+      .filter((f): f is NonNullable<typeof f> => !!f)
+      .filter((f) => !KEY_NAMES.has((f.field_name || '').toLowerCase()) && !KEY_NAMES.has((f.description || '').toLowerCase()));
+    const hasNoUserData = (r: Record<string, string>) =>
+      userInputFields.length > 0 && userInputFields.every((f) => !normalizeVal(r[f.field_name] || r[f.description] || ''));
+
     // DEDUPLICATION LOGIC
     const dedupedRows: Record<string, string>[] = [];
     const seenKeys = new Set<string>();
@@ -695,6 +707,7 @@ export async function generateXmlPayload(
         if (seenKeys.has(pkVal)) continue;
         seenKeys.add(pkVal);
       }
+      if (!isHeaderSheet && sheetName !== 'Basic Data' && sheetName !== 'General Data' && hasNoUserData(r)) continue;
 
       const rowTuple = columnFields
         .map(({ field, sf }) => {
@@ -751,7 +764,42 @@ export async function generateXmlPayload(
   return xmlContent;
 }
 
+/**
+ * Same checks as before, done 2,000 source records at a time so large files don't build every expanded row at once.
+ * Row numbers are those of the whole file.
+ */
 export function validateXmlPayload(
+  masterType: MasterType,
+  schema: MasterSchema,
+  allMappings: FieldMapping[],
+  savedRules: FixedRuleRecord[],
+  uploadedRecords: Record<string, any>[]
+): GenerationException[] {
+  const CHUNK = 2000;
+  if (uploadedRecords.length <= CHUNK) return validateXmlPayloadChunk(masterType, schema, allMappings, savedRules, uploadedRecords);
+  const out: GenerationException[] = [];
+  for (let start = 0; start < uploadedRecords.length; start += CHUNK) {
+    const part = validateXmlPayloadChunk(masterType, schema, allMappings, savedRules, uploadedRecords.slice(start, start + CHUNK));
+    part.forEach((ex) => out.push({ ...ex, rowIndex: ex.rowIndex + start }));
+  }
+  return out;
+}
+
+/** Number of rows after '*' expansion, counted in batches without keeping the expanded rows. */
+export function countExpandedRecords(
+  masterType: MasterType,
+  savedRules: FixedRuleRecord[],
+  uploadedRecords: Record<string, any>[],
+  allMappings: FieldMapping[] = []
+): number {
+  let n = 0;
+  for (let start = 0; start < uploadedRecords.length; start += 2000) {
+    n += expandRawRecords(masterType, savedRules, uploadedRecords.slice(start, start + 2000), allMappings).length;
+  }
+  return n;
+}
+
+function validateXmlPayloadChunk(
   masterType: MasterType,
   schema: MasterSchema,
   allMappings: FieldMapping[],

@@ -17,7 +17,7 @@ import { buildTemplateColumns, detectHeaderRow, downloadTemplateWorkbook } from 
 import { fetchMappingsForProject } from '../../services/mappingService';
 import { fetchProjectRules } from '../../services/rulesService';
 import { fetchPlantSLocMappings } from '../../services/plantStorageLocationService';
-import { generateXmlPayload, expandRawRecords, validateXmlPayload } from '../../services/xmlGeneratorService';
+import { generateXmlPayload, expandRawRecords, validateXmlPayload, countExpandedRecords } from '../../services/xmlGeneratorService';
 import { checkDuplicatesBatch, checkSapCodes, CodeCheckResult, CodeKind } from '../../services/duplicateCheckService';
 import { validateDataSanity } from '../../services/dataSanityService';
 import { MASTER_CONFIGS } from '../../utils/constants';
@@ -191,7 +191,7 @@ export const XmlGenerationTab: React.FC = () => {
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
-        const workbook = XLSX.read(evt.target?.result, { type: 'binary' });
+        const workbook = XLSX.read(evt.target?.result, { type: 'array' });
         const sheet = workbook.Sheets[workbook.SheetNames[0]];
         const zeros = keepLeadingZeros(sheet);
         // Grouped templates have SAP view names in row 1 and the column names in row 2.
@@ -211,8 +211,9 @@ export const XmlGenerationTab: React.FC = () => {
         setSheetCounts([]);
         setUploadedRecords(data);
         setFileName(file.name);
-        const expanded = expandRawRecords(selectedMaster, savedRules, data, allMappings);
-        setExpandedCount(expanded.length);
+        // Counted in batches without keeping the expanded rows; very large files are counted when generating.
+        const expandedN = data.length <= 20000 ? countExpandedRecords(selectedMaster, savedRules, data, allMappings) : null;
+        setExpandedCount(expandedN ?? data.length);
         setGeneratedXml(null);
         setParts([]);
         setDuplicateResult(null);
@@ -220,14 +221,14 @@ export const XmlGenerationTab: React.FC = () => {
         setToast({
           type: data.length ? 'success' : 'info',
           msg: data.length
-            ? `Loaded ${data.length} records (${expanded.length} after * expansion).${zeros ? ` Kept leading zeros in ${zeros} cell(s).` : ''}`
+            ? `Loaded ${data.length} records${expandedN !== null ? ` (${expandedN} after * expansion)` : ''}.${zeros ? ` Kept leading zeros in ${zeros} cell(s).` : ''}`
             : 'The first sheet of this file has no data rows.'
         });
       } catch (err) {
         setToast({ type: 'error', msg: `Failed to read the Excel file: ${errorMessage(err)}` });
       }
     };
-    reader.readAsBinaryString(file);
+    reader.readAsArrayBuffer(file);
   };
 
   const handleCheckDuplicates = async () => {
@@ -351,7 +352,7 @@ export const XmlGenerationTab: React.FC = () => {
       const named = files.map((f, i) => ({
         ...f, name: files.length === 1 ? outputName() : outputName().replace(/\.xml$/, `_part${i + 1}of${files.length}.xml`)
       }));
-      const expandedTotal = records.length > 5000 ? null : expandRawRecords(selectedMaster, savedRules, records, allMappings).length;
+      const expandedTotal = records.length > 5000 ? null : countExpandedRecords(selectedMaster, savedRules, records, allMappings);
       setExpandedCount(expandedTotal ?? total['Sales Data'] ?? records.length);
       setParts(named);
       setGeneratedXml(named[0].name);
