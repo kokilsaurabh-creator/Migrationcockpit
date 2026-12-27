@@ -6,17 +6,17 @@ xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:dt="uuid:C2F41010-65B3-11
 xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" xmlns:html="http://www.w3.org/TR/REC-html40">
   <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
     <Title>CUSTOMER_2</Title>
-    <Author>CB9980000003</Author>
+    <Author>CB9980000010</Author>
     <Keywords>Adjusted Scope</Keywords>
-    <LastAuthor>CB9980000003</LastAuthor>
-    <Created>20260712</Created>
-    <Company>CB9980000003</Company>
+    <LastAuthor>CB9980000010</LastAuthor>
+    <Created>20261227</Created>
+    <Company>CB9980000010</Company>
   </DocumentProperties>
   <CustomDocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
     <APPLICATION dt:dt="string">SLO</APPLICATION>
     <OBJECT_NAME dt:dt="string">Customer</OBJECT_NAME>
-    <VERSION dt:dt="string">SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026</VERSION>
-    <SYSTEM dt:dt="string">CZF / 100</SYSTEM>
+    <VERSION dt:dt="string">SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026</VERSION>
+    <SYSTEM dt:dt="string">HSA / 100</SYSTEM>
     <LANGUAGE dt:dt="string">E</LANGUAGE>
     <IS_S4H_CLOUD dt:dt="string">X</IS_S4H_CLOUD>
   </CustomDocumentProperties>
@@ -378,7 +378,7 @@ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet" xmlns:html="http://www.w
     <Cell ss:MergeAcross="8"><Data ss:Type="String">Introduction to Data Migration Templates</Data><NamedCell ss:Name="Fields"/></Cell>
    </Row>
    <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
-    <Cell ss:MergeAcross="8"><Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data></Cell>
+    <Cell ss:MergeAcross="8"><Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data></Cell>
    </Row>
 <Row ss:Height="15"><Cell ss:Index="2" ss:MergeAcross="4" ss:StyleID="BACKGROUND"/></Row>
 <Row><Cell ss:Index="2" ss:StyleID="INTRO"/><Cell ss:StyleID="INTRO"/><Cell ss:StyleID="INTRO"/><Cell ss:StyleID="INTRO"/></Row>
@@ -822,7 +822,7 @@ migration cockpit.
     <Cell ss:MergeAcross="8"><Data ss:Type="String">Field List for Migration Object: Customer</Data><NamedCell ss:Name="Fields"/></Cell>
    </Row>
    <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
-    <Cell ss:MergeAcross="8"><Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data></Cell>
+    <Cell ss:MergeAcross="8"><Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data></Cell>
    </Row>
    <Row ss:AutoFitHeight="0" ss:StyleID="INFORMATION">
     <Cell ss:Index="2" ss:MergeAcross="6"><Data ss:Type="String"></Data></Cell>
@@ -6116,7 +6116,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -6690,7 +6690,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -6953,7 +6953,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -7072,7 +7072,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -7244,7 +7244,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -7386,7 +7386,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -7638,7 +7638,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -7760,7 +7760,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -7913,7 +7913,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -8171,7 +8171,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -8297,7 +8297,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -8401,7 +8401,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -8519,7 +8519,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -8629,7 +8629,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -8725,7 +8725,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -8823,7 +8823,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -8917,7 +8917,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -9008,7 +9008,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -9139,7 +9139,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -9373,7 +9373,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -9535,7 +9535,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -9717,7 +9717,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -9812,7 +9812,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -9924,7 +9924,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
@@ -10049,7 +10049,7 @@ migration cockpit.
       </Row>
       <Row ss:AutoFitHeight="0" ss:StyleID="VERSION">
         <Cell ss:MergeAcross="14">
-          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2602 - Adjusted Scope - 07.22.2026 © Copyright SAP SE. All rights reserved.</Data>
+          <Data ss:Type="String">Version SAP S/4HANA CLOUD 2608 - Adjusted Scope - 27.12.2026 © Copyright SAP SE. All rights reserved.</Data>
         </Cell>
       </Row>
       <Row ss:AutoFitHeight="0" ss:Height="12" ss:StyleID="BACKGROUND">
