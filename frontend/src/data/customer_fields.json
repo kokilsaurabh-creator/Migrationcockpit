@@ -501,8 +501,8 @@
       "is_mandatory": false
     },
     {
-      "field_name": "PSTLZ",
-      "description": "Postal Code",
+      "field_name": "POST_CODE2",
+      "description": "PO Box Postal Code",
       "is_mandatory": false
     },
     {
@@ -808,8 +808,8 @@
       "is_mandatory": false
     },
     {
-      "field_name": "PSTLZ",
-      "description": "Postal Code",
+      "field_name": "POST_CODE2",
+      "description": "PO Box Postal Code",
       "is_mandatory": false
     },
     {

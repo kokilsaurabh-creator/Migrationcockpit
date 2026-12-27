@@ -663,7 +663,15 @@ export async function generateXmlPayload(
 
     const schemaFields = schema[sheetName] || [];
     const exactColumnOrder = schemaFields.map((f) => f.description || f.field_name);
-    const columnFields = exactColumnOrder.map((field) => ({ field, sf: schemaFields.find((f) => (f.description || f.field_name) === field) }));
+    // Each column uses its own schema entry. When two columns share a description (e.g. Postal Code and PO Box
+    // Postal Code in Supplier), only the first may take the value by description; later ones only by technical name.
+    const seenDesc = new Set<string>();
+    const columnFields = schemaFields.map((sf, i) => {
+      const field = exactColumnOrder[i];
+      const byDesc = !seenDesc.has(field);
+      seenDesc.add(field);
+      return { field, sf, byDesc };
+    });
 
     // On a child sheet, a row whose user-input fields are all blank carries only Fixed Values (e.g. tax category IN3
     // with no tax number). SAP rejects such rows, so they are left out. Key columns don't count as user data.
@@ -713,11 +721,11 @@ export async function generateXmlPayload(
       if (!isHeaderSheet && sheetName !== 'Basic Data' && sheetName !== 'General Data' && hasNoUserData(r)) continue;
 
       const rowTuple = columnFields
-        .map(({ field, sf }) => {
+        .map(({ field, sf, byDesc }) => {
           const v =
-            r[field] ||
+            (byDesc ? r[field] : '') ||
             (sf && sf.field_name ? r[sf.field_name] : '') ||
-            (sf && sf.description ? r[sf.description] : '') ||
+            (byDesc && sf && sf.description ? r[sf.description] : '') ||
             '';
           return normalizeVal(v);
         })
@@ -735,11 +743,11 @@ export async function generateXmlPayload(
     let sheetXmlRows = '';
     for (const rowDict of dedupedRows) {
       sheetXmlRows += '    <Row>\n';
-      for (const { field, sf } of columnFields) {
+      for (const { field, sf, byDesc } of columnFields) {
         const val =
-          rowDict[field] ||
+          (byDesc ? rowDict[field] : '') ||
           (sf && sf.field_name ? rowDict[sf.field_name] : '') ||
-          (sf && sf.description ? rowDict[sf.description] : '') ||
+          (byDesc && sf && sf.description ? rowDict[sf.description] : '') ||
           '';
         const safeVal = escapeXml(val);
         sheetXmlRows += `        <Cell><Data ss:Type="String">${safeVal}</Data></Cell>\n`;
